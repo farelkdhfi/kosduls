@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { ButtonLink } from '../components/ButtonLink'
 import { Faq } from '../components/Faq'
 import { KontrakanIllustration, KosIllustration } from '../components/illustrations'
+import { UnitGrid } from '../components/UnitCard'
+import { useUnits } from '../lib/catalog'
 import { faqItems } from '../lib/faq'
 
 const choices = [
@@ -52,6 +54,8 @@ export function HomePage() {
         />
       </section>
 
+      <AvailableUnits />
+
       <section className="shell mt-24 md:mt-32">
         <h2 className="text-3xl font-medium tracking-tight md:text-4xl">Dari mencari sampai tinggal</h2>
         <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
@@ -90,5 +94,25 @@ export function HomePage() {
         </div>
       </section>
     </>
+  )
+}
+
+/** Bagian ini hilang kalau datanya kosong atau gagal dimuat. Beranda tetap bisa dipakai. */
+function AvailableUnits() {
+  const { data } = useUnits('available=true&per_page=3')
+  if (!data?.data.length) return null
+
+  return (
+    <section className="shell mt-24 md:mt-32">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-3xl font-medium tracking-tight md:text-4xl">Masih kosong saat ini</h2>
+        <ButtonLink to="/cari?tersedia=ya" variant="quiet">
+          Lihat semua yang kosong
+        </ButtonLink>
+      </div>
+      <div className="mt-10">
+        <UnitGrid units={data.data} />
+      </div>
+    </section>
   )
 }
