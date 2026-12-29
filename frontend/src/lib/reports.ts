@@ -11,6 +11,7 @@ export type Summary = {
   overdue_amount: number
   pending_payments: number
   new_inquiries: number
+  new_complaints: number
   months: MonthTotal[]
 }
 export const useSummary = () => useQuery({ queryKey: ['admin', 'summary'], queryFn: ({ signal }) => api<Summary>('/admin/summary', { signal }) })
@@ -72,6 +73,11 @@ const verbs: Record<string, string> = {
   'cash payment': 'mencatat bayar tunai untuk tagihan',
   'accept payment': 'menerima pembayaran tagihan',
   'reject payment': 'menolak pembayaran tagihan',
+  'create complaint': 'melaporkan keluhan',
+  'reply complaint': 'membalas keluhan',
+  'baru complaint': 'mengembalikan status menjadi baru untuk keluhan',
+  'dikerjakan complaint': 'mulai mengerjakan keluhan',
+  'selesai complaint': 'menyelesaikan keluhan',
   'create expense': 'mencatat pengeluaran',
   'update expense': 'mengubah pengeluaran',
   'delete expense': 'menghapus pengeluaran',
