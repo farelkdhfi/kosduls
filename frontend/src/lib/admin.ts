@@ -61,7 +61,7 @@ export function useChange<Input, Output>(mutationFn: (input: Input) => Promise<O
   return useMutation({
     mutationFn,
     onSuccess: () => {
-      for (const key of ['admin', 'units', 'unit', 'site']) void client.invalidateQueries({ queryKey: [key] })
+      for (const key of ['admin', 'units', 'unit', 'site', 'tenant']) void client.invalidateQueries({ queryKey: [key] })
     },
   })
 }

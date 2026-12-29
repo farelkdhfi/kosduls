@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { useChange } from './admin'
 import { api, apiPage } from './api'
+import type { BankAccount } from './billing'
 import type { PropertyType } from './catalog'
 
-export type Settings = { whatsapp: string; default_due_day: number | null; default_deposit: number }
+export type Settings = BankAccount & { whatsapp: string; default_due_day: number | null; default_deposit: number; invoice_lead_days: number }
 
 export const useSettings = () => useQuery({ queryKey: ['admin', 'settings'], queryFn: ({ signal }) => api<Settings>('/admin/settings', { signal }) })
 export const useSaveSettings = () => useChange((body: Settings) => api<void>('/admin/settings', { method: 'PUT', body }))
