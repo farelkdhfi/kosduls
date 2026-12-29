@@ -1,6 +1,7 @@
 import { ArrowLeft, Check } from 'lucide-react'
 import { lazy, Suspense, useMemo } from 'react'
 import { Link, useParams } from 'react-router'
+import { Gallery } from '../components/Gallery'
 import { ButtonLink } from '../components/ButtonLink'
 import { ActionButton, Notice } from '../components/Notice'
 import { PageTitle } from '../components/PageTitle'
@@ -56,7 +57,11 @@ function Detail({ unit }: { unit: UnitDetail }) {
 
   return (
     <>
-      <UnitArt unit={unit} className="h-64 w-full rounded-stage sm:h-96 lg:h-[28rem]" />
+      {unit.photos.length > 0 ? (
+        <Gallery photos={unit.photos} />
+      ) : (
+        <UnitArt unit={unit} className="h-64 w-full rounded-stage sm:h-96 lg:h-[28rem]" />
+      )}
 
       <div className="mt-8 grid items-start gap-10 lg:mt-12 lg:grid-cols-[1fr_22rem] lg:gap-x-16 lg:gap-y-12">
         <div>
