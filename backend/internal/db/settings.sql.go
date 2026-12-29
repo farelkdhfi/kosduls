@@ -12,7 +12,7 @@ import (
 )
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, whatsapp, default_due_day, default_deposit, updated_at FROM settings
+SELECT id, whatsapp, default_due_day, default_deposit, updated_at, bank_name, bank_account_number, bank_account_name, invoice_lead_days FROM settings
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -24,21 +24,39 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.DefaultDueDay,
 		&i.DefaultDeposit,
 		&i.UpdatedAt,
+		&i.BankName,
+		&i.BankAccountNumber,
+		&i.BankAccountName,
+		&i.InvoiceLeadDays,
 	)
 	return i, err
 }
 
 const updateSettings = `-- name: UpdateSettings :exec
-UPDATE settings SET whatsapp = $1, default_due_day = $2, default_deposit = $3, updated_at = now()
+UPDATE settings
+SET whatsapp = $1, default_due_day = $2, default_deposit = $3, bank_name = $4,
+    bank_account_number = $5, bank_account_name = $6, invoice_lead_days = $7, updated_at = now()
 `
 
 type UpdateSettingsParams struct {
-	Whatsapp       string      `json:"whatsapp"`
-	DefaultDueDay  pgtype.Int2 `json:"default_due_day"`
-	DefaultDeposit int64       `json:"default_deposit"`
+	Whatsapp          string      `json:"whatsapp"`
+	DefaultDueDay     pgtype.Int2 `json:"default_due_day"`
+	DefaultDeposit    int64       `json:"default_deposit"`
+	BankName          string      `json:"bank_name"`
+	BankAccountNumber string      `json:"bank_account_number"`
+	BankAccountName   string      `json:"bank_account_name"`
+	InvoiceLeadDays   int16       `json:"invoice_lead_days"`
 }
 
 func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) error {
-	_, err := q.db.Exec(ctx, updateSettings, arg.Whatsapp, arg.DefaultDueDay, arg.DefaultDeposit)
+	_, err := q.db.Exec(ctx, updateSettings,
+		arg.Whatsapp,
+		arg.DefaultDueDay,
+		arg.DefaultDeposit,
+		arg.BankName,
+		arg.BankAccountNumber,
+		arg.BankAccountName,
+		arg.InvoiceLeadDays,
+	)
 	return err
 }

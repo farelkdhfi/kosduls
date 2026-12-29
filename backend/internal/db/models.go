@@ -408,12 +408,28 @@ type Inquiry struct {
 }
 
 type Invoice struct {
-	ID        int64              `json:"id"`
-	LeaseID   int64              `json:"lease_id"`
-	Period    pgtype.Date        `json:"period"`
-	Amount    int64              `json:"amount"`
-	DueDate   pgtype.Date        `json:"due_date"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID          int64              `json:"id"`
+	LeaseID     int64              `json:"lease_id"`
+	Period      pgtype.Date        `json:"period"`
+	Amount      int64              `json:"amount"`
+	DueDate     pgtype.Date        `json:"due_date"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	IsCancelled bool               `json:"is_cancelled"`
+}
+
+type InvoiceOverview struct {
+	ID            int64       `json:"id"`
+	LeaseID       int64       `json:"lease_id"`
+	Period        pgtype.Date `json:"period"`
+	Amount        int64       `json:"amount"`
+	DueDate       pgtype.Date `json:"due_date"`
+	Status        string      `json:"status"`
+	OpenPaymentID int64       `json:"open_payment_id"`
+	TenantID      int64       `json:"tenant_id"`
+	TenantName    string      `json:"tenant_name"`
+	TenantPhone   string      `json:"tenant_phone"`
+	UnitName      string      `json:"unit_name"`
+	PropertyName  string      `json:"property_name"`
 }
 
 type Lease struct {
@@ -487,11 +503,15 @@ type Session struct {
 }
 
 type Setting struct {
-	ID             bool               `json:"id"`
-	Whatsapp       string             `json:"whatsapp"`
-	DefaultDueDay  pgtype.Int2        `json:"default_due_day"`
-	DefaultDeposit int64              `json:"default_deposit"`
-	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ID                bool               `json:"id"`
+	Whatsapp          string             `json:"whatsapp"`
+	DefaultDueDay     pgtype.Int2        `json:"default_due_day"`
+	DefaultDeposit    int64              `json:"default_deposit"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	BankName          string             `json:"bank_name"`
+	BankAccountNumber string             `json:"bank_account_number"`
+	BankAccountName   string             `json:"bank_account_name"`
+	InvoiceLeadDays   int16              `json:"invoice_lead_days"`
 }
 
 type Unit struct {

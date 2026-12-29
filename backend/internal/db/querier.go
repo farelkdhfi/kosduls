@@ -7,11 +7,17 @@ package db
 import (
 	"context"
 	"net/netip"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
+	AcceptPayment(ctx context.Context, arg AcceptPaymentParams) (int64, error)
 	AddLoginAttempt(ctx context.Context, arg AddLoginAttemptParams) (int64, error)
 	AddPhoto(ctx context.Context, arg AddPhotoParams) (int64, error)
+	// Dipanggil saat sewa berakhir. Tagihan untuk masa setelah penyewa keluar
+	// dibatalkan, sedangkan tunggakan sebelumnya tetap ada.
+	CancelInvoicesAfterLease(ctx context.Context, id int64) error
 	ClearLoginAttempts(ctx context.Context, arg ClearLoginAttemptsParams) error
 	CountLoginAttempts(ctx context.Context, arg CountLoginAttemptsParams) (CountLoginAttemptsRow, error)
 	// Tidak ada baris berarti propertinya tidak ada.
@@ -33,8 +39,22 @@ type Querier interface {
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 	DeleteUnit(ctx context.Context, id int64) (int64, error)
 	EndLease(ctx context.Context, arg EndLeaseParams) (int64, error)
+	// Membuat tagihan yang sudah waktunya muncul. Aman dijalankan berkali-kali,
+	// karena satu sewa hanya boleh punya satu tagihan per bulan.
+	//
+	// Tagihan pertama jatuh tempo paling awal di tanggal masuk. Sewa lama yang baru
+	// dicatat hanya ditagih mulai bulan pencatatannya, supaya tidak tiba-tiba muncul
+	// tunggakan bertahun-tahun.
+	//
+	// Kalau jatuh tempo mengikuti tanggal masuk, setiap tagihan bernilai penuh. Kalau
+	// tanggalnya disamakan untuk semua penyewa, bulan pertama dihitung per hari dan
+	// dibulatkan ke ribuan. Tanpa ini, penyewa yang masuk tanggal 29 dengan jatuh
+	// tempo tanggal 5 membayar dua bulan penuh dalam seminggu.
+	GenerateInvoices(ctx context.Context, today pgtype.Date) error
 	GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog, error)
+	GetInvoice(ctx context.Context, id int64) (InvoiceOverview, error)
 	GetLease(ctx context.Context, id int64) (Lease, error)
+	GetPayment(ctx context.Context, id int64) (GetPaymentRow, error)
 	GetProperty(ctx context.Context, id int64) (Property, error)
 	// Akun yang dinonaktifkan langsung kehilangan akses, walau sesinya masih ada.
 	GetSessionUser(ctx context.Context, tokenHash []byte) (User, error)
@@ -49,18 +69,31 @@ type Querier interface {
 	// Foto unit tampil lebih dulu, lalu foto area bersama milik propertinya.
 	ListGallery(ctx context.Context, arg ListGalleryParams) ([]string, error)
 	ListInquiries(ctx context.Context, arg ListInquiriesParams) ([]ListInquiriesRow, error)
+	ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]ListInvoicesRow, error)
+	ListPayments(ctx context.Context, arg ListPaymentsParams) ([]ListPaymentsRow, error)
 	// Semua foto properti beserta foto unit-unitnya.
 	ListPropertyPhotos(ctx context.Context, propertyID int64) ([]ListPropertyPhotosRow, error)
 	ListPropertyUnits(ctx context.Context, propertyID int64) ([]ListPropertyUnitsRow, error)
+	ListTenantInvoices(ctx context.Context, tenantID int64) ([]InvoiceOverview, error)
 	ListTenantLeases(ctx context.Context, tenantID int64) ([]ListTenantLeasesRow, error)
+	ListTenantPayments(ctx context.Context, tenantID int64) ([]ListTenantPaymentsRow, error)
 	ListTenants(ctx context.Context) ([]ListTenantsRow, error)
 	ListUnitPhotoIDs(ctx context.Context, unitID int64) ([]string, error)
 	LogActivity(ctx context.Context, arg LogActivityParams) error
+	RecordCashPayment(ctx context.Context, arg RecordCashPaymentParams) (int64, error)
+	// Berlaku juga untuk pembayaran yang telanjur diterima. Nomor kwitansinya
+	// tetap tersimpan sebagai jejak, tapi kwitansinya tidak bisa diunduh lagi.
+	RejectPayment(ctx context.Context, arg RejectPaymentParams) (int64, error)
 	// Foto sampul adalah foto dengan urutan terkecil.
 	SetCoverPhoto(ctx context.Context, id int64) (int64, error)
+	SetInvoiceCancelled(ctx context.Context, arg SetInvoiceCancelledParams) (int64, error)
 	// Mengganti password sekaligus mengeluarkan semua sesi, dalam satu perintah.
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
+	// Tidak ada baris yang kembali kalau tagihannya bukan milik penyewa ini.
+	SubmitPayment(ctx context.Context, arg SubmitPaymentParams) (int64, error)
 	UpdateInquiry(ctx context.Context, arg UpdateInquiryParams) (string, error)
+	// Tagihan yang sudah punya bukti atau sudah lunas tidak bisa diubah lagi.
+	UpdateInvoice(ctx context.Context, arg UpdateInvoiceParams) (int64, error)
 	UpdateLease(ctx context.Context, arg UpdateLeaseParams) (int64, error)
 	// slug tidak ikut berubah, supaya tautan yang sudah dibagikan tetap bisa dibuka.
 	UpdateProperty(ctx context.Context, arg UpdatePropertyParams) (int64, error)
