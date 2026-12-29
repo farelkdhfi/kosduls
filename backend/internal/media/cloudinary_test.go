@@ -87,3 +87,42 @@ func TestURLs(t *testing.T) {
 		t.Errorf("%s, seharusnya %s", got, want)
 	}
 }
+
+func TestPrivateImages(t *testing.T) {
+	c := fake(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1_1/demo/image/upload":
+			params := map[string]string{}
+			for _, key := range []string{"public_id", "type", "format", "allowed_formats", "transformation", "timestamp"} {
+				params[key] = r.FormValue(key)
+			}
+			if params["type"] != "authenticated" || r.FormValue("signature") != sign(params, "rahasia") {
+				t.Errorf("unggahan privat salah: %v", params)
+			}
+			io.WriteString(w, `{"public_id":"`+r.FormValue("public_id")+`"}`)
+		case "/v1_1/demo/image/download":
+			q := r.URL.Query()
+			want := sign(map[string]string{
+				"public_id": q.Get("public_id"), "type": "authenticated", "format": "jpg", "timestamp": "1700000000", "expires_at": "1700000060",
+			}, "rahasia")
+			if q.Get("signature") != want || q.Get("api_key") != "kunci" {
+				t.Errorf("tautan unduh salah: %s", r.URL.RawQuery)
+			}
+			io.WriteString(w, "isi bukti")
+		default:
+			t.Errorf("alamat tidak dikenal: %s", r.URL.Path)
+		}
+	})
+	id, err := c.UploadPrivate(t.Context(), []byte("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.FetchPrivate(t.Context(), id); err != nil || string(got) != "isi bukti" {
+		t.Fatalf("isi = %q, err = %v", got, err)
+	}
+
+	c.apiBase = "http://127.0.0.1:1"
+	if _, err := c.FetchPrivate(t.Context(), id); err == nil || strings.Contains(err.Error(), "signature") {
+		t.Errorf("tanda tangan bocor di pesan error: %v", err)
+	}
+}

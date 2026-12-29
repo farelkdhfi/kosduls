@@ -43,13 +43,60 @@ func NewCloudinary(cloudName, apiKey, apiSecret string) *Cloudinary {
 // Upload mengirim gambar dan mengembalikan ID-nya. Nama file asli tidak dipakai
 // sama sekali, jadi tidak ada data pribadi yang ikut masuk ke alamat foto.
 func (c *Cloudinary) Upload(ctx context.Context, image []byte) (string, error) {
-	id := "kosduls/" + strings.ToLower(rand.Text())
-	params := map[string]string{
-		"public_id":       id,
+	return c.upload(ctx, "kosduls/", image, map[string]string{
 		"allowed_formats": "jpg,png,webp",
 		// Foto dari HP sering 4000 piksel lebih. Yang disimpan cukup sebesar ini.
 		"transformation": "c_limit,h_2000,w_2000",
+	})
+}
+
+// UploadPrivate menyimpan gambar bertipe "authenticated". Gambar ini tidak punya
+// alamat publik, jadi hanya bisa dibuka lewat FetchPrivate. Formatnya disamakan
+// menjadi JPG supaya mengunduhnya tidak perlu menebak.
+func (c *Cloudinary) UploadPrivate(ctx context.Context, image []byte) (string, error) {
+	return c.upload(ctx, "kosduls-privat/", image, map[string]string{
+		"type":            "authenticated",
+		"format":          "jpg",
+		"allowed_formats": "jpg,png,webp",
+		"transformation":  "c_limit,h_2000,w_2000",
+	})
+}
+
+// FetchPrivate mengunduh gambar privat. Tautan bertanda tangan yang dipakai hanya
+// berlaku satu menit dan tidak pernah sampai ke browser.
+func (c *Cloudinary) FetchPrivate(ctx context.Context, publicID string) ([]byte, error) {
+	now := c.now()
+	params := map[string]string{
+		"public_id": publicID, "type": "authenticated", "format": "jpg",
+		"timestamp":  strconv.FormatInt(now.Unix(), 10),
+		"expires_at": strconv.FormatInt(now.Add(time.Minute).Unix(), 10),
 	}
+	query := url.Values{"api_key": {c.apiKey}, "signature": {sign(params, c.apiSecret)}}
+	for key, value := range params {
+		query.Set(key, value)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.apiBase+"/v1_1/"+url.PathEscape(c.cloudName)+"/image/download?"+query.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		// Error bawaan memuat alamat lengkap beserta tanda tangannya.
+		return nil, errors.New("cloudinary download: tidak bisa terhubung")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("cloudinary download: status %d: %s", res.StatusCode, res.Header.Get("X-Cld-Error"))
+	}
+	return io.ReadAll(io.LimitReader(res.Body, 20<<20))
+}
+
+func (c *Cloudinary) DeletePrivate(ctx context.Context, publicID string) error {
+	return c.destroy(ctx, map[string]string{"public_id": publicID, "type": "authenticated", "invalidate": "true"})
+}
+
+func (c *Cloudinary) upload(ctx context.Context, folder string, image []byte, params map[string]string) (string, error) {
+	params["public_id"] = folder + strings.ToLower(rand.Text())
 	var out struct {
 		PublicID string `json:"public_id"`
 	}
@@ -62,10 +109,14 @@ func (c *Cloudinary) Upload(ctx context.Context, image []byte) (string, error) {
 // Delete menghapus gambar, termasuk salinannya di CDN. Gambar yang memang sudah
 // tidak ada tidak dianggap gagal.
 func (c *Cloudinary) Delete(ctx context.Context, publicID string) error {
+	return c.destroy(ctx, map[string]string{"public_id": publicID, "invalidate": "true"})
+}
+
+func (c *Cloudinary) destroy(ctx context.Context, params map[string]string) error {
 	var out struct {
 		Result string `json:"result"`
 	}
-	if err := c.call(ctx, "destroy", map[string]string{"public_id": publicID, "invalidate": "true"}, nil, &out); err != nil {
+	if err := c.call(ctx, "destroy", params, nil, &out); err != nil {
 		return err
 	}
 	if out.Result != "ok" && out.Result != "not found" {
