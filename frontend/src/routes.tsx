@@ -5,6 +5,8 @@ import { adminNav, tenantNav } from './lib/navigation'
 import { CrashPage, NotFoundPage } from './pages/ErrorPages'
 import { FaqPage } from './pages/FaqPage'
 import { HomePage } from './pages/HomePage'
+import { SearchPage } from './pages/SearchPage'
+import { UnitPage } from './pages/UnitPage'
 import { UpcomingPage } from './pages/UpcomingPage'
 
 // Halaman /admin dan /penyewa belum dijaga login. Penjagaannya dibuat di tahap 3.
@@ -16,8 +18,8 @@ export const routes: RouteObject[] = [
         element: <PublicLayout />,
         children: [
           { index: true, element: <HomePage /> },
-          { path: 'cari', element: <UpcomingPage title="Cari hunian" stage={2} inShell /> },
-          { path: 'hunian/:slug', element: <UpcomingPage title="Detail hunian" stage={2} inShell /> },
+          { path: 'cari', element: <SearchPage /> },
+          { path: 'hunian/:slug', element: <UnitPage /> },
           { path: 'tanya-jawab', element: <FaqPage /> },
           { path: 'masuk', element: <UpcomingPage title="Masuk" stage={3} inShell /> },
           { path: '*', element: <NotFoundPage /> },
