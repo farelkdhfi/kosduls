@@ -120,6 +120,12 @@ func (s *Server) endLease(c *gin.Context) {
 	if f.failed(c) {
 		return
 	}
+	// Tagihan yang sudah waktunya muncul dibuat dulu, supaya tidak ada bulan
+	// yang terlewat hanya karena belum sempat dibuka siapa pun.
+	if err := s.generateInvoices(ctx); err != nil {
+		s.internalError(c, "buat tagihan", err)
+		return
+	}
 	n, err := s.queries.EndLease(ctx, db.EndLeaseParams{ID: id, EndDate: end})
 	if err != nil {
 		s.internalError(c, "akhiri sewa", err)
@@ -128,6 +134,9 @@ func (s *Server) endLease(c *gin.Context) {
 	if n == 0 {
 		respondLeaseNotFound(c)
 		return
+	}
+	if err := s.queries.CancelInvoicesAfterLease(ctx, id); err != nil {
+		s.log.Error("batalkan tagihan setelah sewa berakhir", "lease_id", id, "error", err)
 	}
 	s.logActivity(c, "end", "lease", id, end.Time.Format(time.DateOnly))
 	c.Status(http.StatusNoContent)

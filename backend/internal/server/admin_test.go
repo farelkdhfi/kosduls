@@ -54,6 +54,34 @@ func TestEveryAdminRouteIsLocked(t *testing.T) {
 	}
 }
 
+// Kebalikannya: endpoint penyewa tidak bisa dipakai akun pemilik atau pengunjung.
+func TestEveryTenantRouteIsLocked(t *testing.T) {
+	store := newStore()
+	c := newClient(t, config.Config{}, store)
+	token, hash := auth.NewToken()
+	store.sessions[string(hash)] = 1
+
+	checked := 0
+	for _, route := range c.handler.(*gin.Engine).Routes() {
+		path, isTenant := strings.CutPrefix(route.Path, "/api/v1/tenant/")
+		if !isTenant {
+			continue
+		}
+		path = "/tenant/" + strings.ReplaceAll(path, ":id", "1")
+		c.cookie = nil
+		c.want(401, "not_logged_in", route.Method, path, "{}")
+		c.cookie = &http.Cookie{Name: "kosduls_session", Value: token}
+		c.want(403, "forbidden", route.Method, path, "{}")
+		checked++
+	}
+	if checked < 3 {
+		t.Fatalf("hanya %d endpoint penyewa yang diperiksa", checked)
+	}
+	c.cookie = nil
+	c.want(401, "not_logged_in", "GET", "/payments/1/proof", "")
+	c.want(401, "not_logged_in", "GET", "/payments/1/receipt", "")
+}
+
 type fakePhotos struct {
 	n       int
 	files   map[string]bool
@@ -72,6 +100,14 @@ func (f *fakePhotos) Upload(context.Context, []byte) (string, error) {
 func (f *fakePhotos) Delete(_ context.Context, id string) error { delete(f.files, id); return nil }
 func (f *fakePhotos) CardURL(id string) string                  { return "kartu/" + id }
 func (f *fakePhotos) PhotoURL(id string) string                 { return "besar/" + id }
+func (f *fakePhotos) UploadPrivate(ctx context.Context, b []byte) (string, error) {
+	id, err := f.Upload(ctx, b)
+	return id, err
+}
+func (f *fakePhotos) DeletePrivate(ctx context.Context, id string) error { return f.Delete(ctx, id) }
+func (f *fakePhotos) FetchPrivate(_ context.Context, id string) ([]byte, error) {
+	return []byte("isi " + id), nil
+}
 
 type adminEnv struct {
 	*client
@@ -163,16 +199,24 @@ func unit(change map[string]any) map[string]any {
 	return u
 }
 
-func (e adminEnv) upload(path string, content []byte) (int, string, *httptest.ResponseRecorder) {
-	e.t.Helper()
+func (c *client) upload(path string, content []byte) (int, string, *httptest.ResponseRecorder) {
+	c.t.Helper()
+	return c.uploadForm(path, "photo", content, nil)
+}
+
+func (c *client) uploadForm(path, field string, content []byte, values map[string]string) (int, string, *httptest.ResponseRecorder) {
+	c.t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
-	part, _ := form.CreateFormFile("photo", "../../jahat.php")
+	for k, v := range values {
+		form.WriteField(k, v)
+	}
+	part, _ := form.CreateFormFile(field, "../../jahat.php")
 	part.Write(content)
 	form.Close()
-	e.headers["Content-Type"] = form.FormDataContentType()
-	defer delete(e.headers, "Content-Type")
-	return e.do("POST", path, body.String())
+	c.headers["Content-Type"] = form.FormDataContentType()
+	defer delete(c.headers, "Content-Type")
+	return c.do("POST", path, body.String())
 }
 
 var png = append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 100)...)

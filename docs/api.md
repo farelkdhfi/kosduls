@@ -24,7 +24,7 @@ Nilai tetap:
 - Tipe properti: `kos`, `kontrakan`. Penghuni: `putra`, `putri`, `campur`.
 - Status unit (dihitung): `tersedia`, `terisi`, `perbaikan`.
 - Permintaan: `baru`, `diproses`, `diterima`, `ditolak`. Tipe: `survei`, `booking`.
-- Status tagihan (dihitung): `belum_bayar`, `menunggu`, `telat`, `lunas`.
+- Status tagihan (dihitung): `belum_bayar`, `menunggu`, `telat`, `lunas`, `dibatalkan`.
 - Pembayaran: `menunggu`, `diterima`, `ditolak`. Metode: `transfer`, `tunai`.
 - Keluhan: `baru`, `dikerjakan`, `selesai`.
 
@@ -152,16 +152,40 @@ Pemilik:
 
 Nomor telepon boleh ditulis `0812...`, `+62 812...`, atau `62812...`. API selalu menjawab dalam bentuk `62812...`. "Hari ini" selalu dihitung dalam WIB.
 
-## Tahap 6: tagihan dan bukti bayar
+## Tahap 6: tagihan dan bukti bayar (sudah ada)
+
+Tagihan dibuat otomatis saat daftar tagihan dibuka, jadi tidak ada endpoint untuk membuatnya. `period` berbentuk `YYYY-MM`.
+
+Pemilik:
 
 | Endpoint | Keterangan |
 |---|---|
-| `GET /admin/invoices` | Filter: `status`, `period=2027-01` |
-| `POST /admin/invoices/{id}/cash-payments` | Catat bayar tunai |
-| `GET /admin/payments` | Bukti bayar, filter `status` |
-| `POST /admin/payments/{id}/accept` | Terima, kwitansi terbit |
-| `POST /admin/payments/{id}/reject` | `{"reason"}` wajib |
-| `GET /payments/{id}/proof`, `GET /payments/{id}/receipt` | Hanya pemilik dan penyewa yang bersangkutan |
+| `GET /admin/invoices` | Filter `status`, `period=2027-01`, `page`. `payment_id` terisi kalau ada pembayaran yang menunggu atau diterima |
+| `PUT /admin/invoices/{id}` | `{"amount", "due_date"}`, hanya untuk tagihan ini |
+| `POST /admin/invoices/{id}/cancel`, `.../restore` | 204. Batalkan atau aktifkan lagi |
+| `POST /admin/invoices/{id}/cash-payments` | `{"paid_on"}`. Langsung lunas. 201, `{"id"}` |
+| `GET /admin/payments` | Filter `status`, `page` |
+| `POST /admin/payments/{id}/accept` | 204. Kwitansi terbit |
+| `POST /admin/payments/{id}/reject` | `{"reason"}` wajib. Berlaku juga untuk pembayaran yang telanjur diterima |
+
+Penyewa:
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /tenant/invoices` | Tagihan sendiri beserta `payments`, terbaru dulu |
+| `GET /tenant/payment-info` | `{"bank_name", "bank_account_number", "bank_account_name", "whatsapp"}` |
+| `POST /tenant/invoices/{id}/payments` | `multipart/form-data`: `proof`, `paid_on`. 201, `{"id"}` |
+
+Pemilik, dan penyewa untuk pembayarannya sendiri:
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /payments/{id}/proof` | Gambar JPG |
+| `GET /payments/{id}/receipt` | Kwitansi PDF. 409 `receipt_unavailable` kalau belum diterima |
+
+Kode 409 untuk tagihan: `invoice_paid`, `payment_pending`, `invoice_cancelled`, `already_reviewed`.
+
+`/admin/settings` bertambah `invoice_lead_days` (0 sampai 28), `bank_name`, `bank_account_number`, dan `bank_account_name`. Ketiga isian bank harus diisi semua atau dikosongkan semua.
 
 ## Tahap 7: laporan (pemilik)
 
@@ -177,7 +201,5 @@ Nomor telepon boleh ditulis `0812...`, `+62 812...`, atau `62812...`. API selalu
 | Endpoint | Keterangan |
 |---|---|
 | `GET /tenant/lease` | Sewa yang sedang berjalan |
-| `GET /tenant/invoices` | Tagihan dan riwayat bayar |
-| `POST /tenant/invoices/{id}/payments` | Unggah bukti: `proof`, `paid_on`. 409 kalau masih ada yang menunggu |
 | `GET, POST /tenant/complaints` | Keluhan sendiri |
 | `GET /admin/complaints`, `PATCH /admin/complaints/{id}` | Pemilik mengubah status |
