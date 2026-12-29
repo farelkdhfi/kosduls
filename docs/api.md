@@ -187,14 +187,19 @@ Kode 409 untuk tagihan: `invoice_paid`, `payment_pending`, `invoice_cancelled`, 
 
 `/admin/settings` bertambah `invoice_lead_days` (0 sampai 28), `bank_name`, `bank_account_number`, dan `bank_account_name`. Ketiga isian bank harus diisi semua atau dikosongkan semua.
 
-## Tahap 7: laporan (pemilik)
+## Tahap 7: ringkasan dan laporan (sudah ada)
+
+Semuanya untuk pemilik. Pemasukan dihitung di bulan uangnya diterima, bukan bulan tagihannya.
 
 | Endpoint | Keterangan |
 |---|---|
-| `GET /admin/summary` | Hunian, pemasukan bulan ini, tagihan telat |
-| `GET, POST /admin/expenses`, `PUT, DELETE /admin/expenses/{id}` | Pengeluaran |
-| `GET /admin/reports?from=2027-01&to=2027-03` | Tambah `format=csv` untuk mengunduh |
-| `GET /admin/activity` | Log aktivitas |
+| `GET /admin/summary` | Jumlah hunian dan yang terisi, tagihan telat, bukti dan permintaan yang menunggu, serta `months` untuk enam bulan terakhir |
+| `GET /admin/expenses` | Filter `month=2027-01`, `page`. `meta.total_amount` berisi jumlah semua halaman |
+| `POST /admin/expenses` | `{"property_id", "category", "description", "amount", "spent_on"}`. `property_id` `null` berarti pengeluaran umum |
+| `PUT, DELETE /admin/expenses/{id}` | 204 |
+| `GET /admin/reports` | `from=2027-01&to=2027-03`, paling lama 24 bulan. Bisa ditambah `property_id`. Menjawab `[{"month", "income", "expenses"}]` |
+| `GET /admin/reports/export` | Parameter sama. File Excel berisi ringkasan dan rincian transaksi |
+| `GET /admin/activity` | Siapa mengubah apa. 20 per halaman |
 
 ## Tahap 8: penyewa
 
