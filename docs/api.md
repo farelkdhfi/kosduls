@@ -124,15 +124,33 @@ Isian unit:
 
 `latitude` dan `longitude` boleh `null`, asal dua-duanya. Kesalahannya dilaporkan di `fields.location`. `size_m2` boleh `null`.
 
-## Tahap 5: permintaan dan penyewa
+## Tahap 5: pengaturan, permintaan, dan penyewa (sudah ada)
+
+Publik:
 
 | Endpoint | Keterangan |
 |---|---|
-| `POST /inquiries` | Publik. `{"unit_slug", "type", "name", "phone", "preferred_date", "message"}` |
-| `GET /admin/inquiries`, `PATCH /admin/inquiries/{id}` | Daftar, ubah `status` dan `owner_note` |
-| `GET, POST /admin/tenants`, `GET, PUT /admin/tenants/{id}` | Data penyewa dan riwayat sewa |
-| `POST /admin/leases` | Mulai sewa. 409 kalau unit terisi |
-| `POST /admin/leases/{id}/end` | Akhiri sewa. `{"end_date"}` |
+| `GET /site` | `{"whatsapp"}`. Kosong kalau pemilik belum mengisinya |
+| `POST /inquiries` | `{"unit_slug", "type", "name", "phone", "preferred_date", "message"}`. 409 `unit_unavailable` atau `already_requested`. 429 setelah 5 kiriman per jam dari satu jaringan |
+
+Pemilik:
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET, PUT /admin/settings` | `{"whatsapp", "default_due_day", "default_deposit"}`. `default_due_day` `null` berarti ikut tanggal masuk |
+| `GET /admin/inquiries` | Filter `status`, `page`. 20 per halaman |
+| `PATCH /admin/inquiries/{id}` | `{"status", "owner_note"}` |
+| `GET /admin/available-units` | Hunian yang bisa disewakan sekarang |
+| `GET /admin/tenants` | `living_in` berisi hunian yang sedang ditempati |
+| `POST /admin/tenants` | `{"name", "email", "phone"}`. 201, `{"id", "temporary_password"}`. Password hanya dikirim sekali |
+| `GET /admin/tenants/{id}` | Data penyewa dan semua `leases` |
+| `PUT /admin/tenants/{id}` | `{"name", "email", "phone", "is_active"}` |
+| `POST /admin/tenants/{id}/reset-password` | `{"temporary_password"}`. Semua perangkat penyewa ikut keluar |
+| `POST /admin/leases` | `{"tenant_id", "unit_id", "start_date", "monthly_rent", "deposit", "due_day"}`. 409 `unit_occupied` atau `lease_not_possible` |
+| `PUT /admin/leases/{id}` | `{"monthly_rent", "deposit", "due_day"}`, hanya untuk sewa yang berjalan |
+| `POST /admin/leases/{id}/end` | `{"end_date"}`, paling akhir hari ini |
+
+Nomor telepon boleh ditulis `0812...`, `+62 812...`, atau `62812...`. API selalu menjawab dalam bentuk `62812...`. "Hari ini" selalu dihitung dalam WIB.
 
 ## Tahap 6: tagihan dan bukti bayar
 

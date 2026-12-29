@@ -27,6 +27,13 @@ func respondInvalid(c *gin.Context, fields map[string]string) {
 	}})
 }
 
+func respondPage(c *gin.Context, data any, page, perPage, total int64) {
+	c.JSON(http.StatusOK, gin.H{
+		"data": data,
+		"meta": gin.H{"page": page, "per_page": perPage, "total": total},
+	})
+}
+
 func respondData(c *gin.Context, status int, data any) {
 	c.JSON(status, gin.H{"data": data})
 }

@@ -113,10 +113,7 @@ func (s *Server) listUnits(c *gin.Context) {
 			},
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"data": units,
-		"meta": gin.H{"page": q.page, "per_page": q.perPage, "total": total},
-	})
+	respondPage(c, units, q.page, q.perPage, total)
 }
 
 func (s *Server) getUnit(c *gin.Context) {

@@ -4,7 +4,6 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
-	"net/mail"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -55,9 +54,9 @@ func (s *Server) login(c *gin.Context) {
 	if !decodeJSON(c, &in) {
 		return
 	}
-	email := strings.ToLower(strings.TrimSpace(in.Email))
 	fields := map[string]string{}
-	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email || len(email) > 254 {
+	email, ok := parseEmail(in.Email)
+	if !ok {
 		fields["email"] = "Isi dengan alamat email yang lengkap."
 	}
 	if in.Password == "" {

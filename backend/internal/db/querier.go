@@ -6,6 +6,7 @@ package db
 
 import (
 	"context"
+	"net/netip"
 )
 
 type Querier interface {
@@ -15,7 +16,12 @@ type Querier interface {
 	CountLoginAttempts(ctx context.Context, arg CountLoginAttemptsParams) (CountLoginAttemptsRow, error)
 	// Tidak ada baris berarti propertinya tidak ada.
 	CountPropertyPhotos(ctx context.Context, id int64) (int64, error)
+	CountRecentInquiries(ctx context.Context, senderIp *netip.Addr) (int64, error)
 	CountUnitPhotos(ctx context.Context, id int64) (int64, error)
+	CreateInquiry(ctx context.Context, arg CreateInquiryParams) error
+	// Tidak ada baris yang kembali kalau akunnya bukan penyewa aktif, atau
+	// huniannya tidak ada atau sedang diperbaiki.
+	CreateLease(ctx context.Context, arg CreateLeaseParams) (int64, error)
 	CreateProperty(ctx context.Context, arg CreatePropertyParams) (int64, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateUnit(ctx context.Context, arg CreateUnitParams) (int64, error)
@@ -26,28 +32,40 @@ type Querier interface {
 	DeleteProperty(ctx context.Context, id int64) (int64, error)
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 	DeleteUnit(ctx context.Context, id int64) (int64, error)
+	EndLease(ctx context.Context, arg EndLeaseParams) (int64, error)
 	GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog, error)
+	GetLease(ctx context.Context, id int64) (Lease, error)
 	GetProperty(ctx context.Context, id int64) (Property, error)
 	// Akun yang dinonaktifkan langsung kehilangan akses, walau sesinya masih ada.
 	GetSessionUser(ctx context.Context, tokenHash []byte) (User, error)
+	GetSettings(ctx context.Context) (Setting, error)
+	GetTenant(ctx context.Context, id int64) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	ListAdminProperties(ctx context.Context) ([]ListAdminPropertiesRow, error)
+	ListAvailableUnits(ctx context.Context) ([]ListAvailableUnitsRow, error)
 	// Filter yang kosong (NULL) dilewati. total dihitung sebelum LIMIT.
 	ListCatalog(ctx context.Context, arg ListCatalogParams) ([]ListCatalogRow, error)
 	ListFacilities(ctx context.Context) ([]Facility, error)
 	// Foto unit tampil lebih dulu, lalu foto area bersama milik propertinya.
 	ListGallery(ctx context.Context, arg ListGalleryParams) ([]string, error)
+	ListInquiries(ctx context.Context, arg ListInquiriesParams) ([]ListInquiriesRow, error)
 	// Semua foto properti beserta foto unit-unitnya.
 	ListPropertyPhotos(ctx context.Context, propertyID int64) ([]ListPropertyPhotosRow, error)
 	ListPropertyUnits(ctx context.Context, propertyID int64) ([]ListPropertyUnitsRow, error)
+	ListTenantLeases(ctx context.Context, tenantID int64) ([]ListTenantLeasesRow, error)
+	ListTenants(ctx context.Context) ([]ListTenantsRow, error)
 	ListUnitPhotoIDs(ctx context.Context, unitID int64) ([]string, error)
 	LogActivity(ctx context.Context, arg LogActivityParams) error
 	// Foto sampul adalah foto dengan urutan terkecil.
 	SetCoverPhoto(ctx context.Context, id int64) (int64, error)
 	// Mengganti password sekaligus mengeluarkan semua sesi, dalam satu perintah.
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
+	UpdateInquiry(ctx context.Context, arg UpdateInquiryParams) (string, error)
+	UpdateLease(ctx context.Context, arg UpdateLeaseParams) (int64, error)
 	// slug tidak ikut berubah, supaya tautan yang sudah dibagikan tetap bisa dibuka.
 	UpdateProperty(ctx context.Context, arg UpdatePropertyParams) (int64, error)
+	UpdateSettings(ctx context.Context, arg UpdateSettingsParams) error
+	UpdateTenant(ctx context.Context, arg UpdateTenantParams) (int64, error)
 	UpdateUnit(ctx context.Context, arg UpdateUnitParams) (int64, error)
 }
 

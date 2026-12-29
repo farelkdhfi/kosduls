@@ -34,7 +34,7 @@ Butuh Go (versi di `backend/go.mod`), Node.js 22, dan satu database Neon.
 Tidak ada halaman pendaftaran. Akun dibuat dari terminal, di folder `backend`:
 
 - `go run ./cmd/user create-owner` membuat akun pemilik
-- `go run ./cmd/user create-tenant` membuat akun penyewa untuk percobaan
+- `go run ./cmd/user create-tenant` membuat akun penyewa untuk percobaan. Sehari-hari, pemilik menambah penyewa lewat website
 - `go run ./cmd/user reset-password` mengganti password yang lupa dan mengeluarkan semua perangkat
 
 ## Tes
@@ -55,4 +55,5 @@ Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file
 - **Sesi disimpan di database, bukan JWT.** Keluar, ganti password, dan menonaktifkan akun langsung berlaku di semua perangkat.
 - **Percobaan login dibatasi lewat database**, karena Cloud Run bisa menjalankan beberapa instance yang tidak berbagi memori.
 - **Foto dikecilkan di browser sebelum diunggah.** Unggahan lebih cepat di sinyal lemah, dan lokasi GPS di dalam foto ikut hilang.
+- **Harga dan jatuh tempo disalin ke data sewa.** Mengubah harga kamar atau pengaturan tidak mengubah sewa yang sedang berjalan.
 - **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.
