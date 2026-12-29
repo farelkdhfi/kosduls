@@ -14,10 +14,22 @@ export class ApiError extends Error {
   }
 }
 
-type Body = { data?: unknown; error?: { code: string; message: string; fields?: Record<string, string> } }
+export type PageMeta = { page: number; per_page: number; total: number }
+
+type Init = { method?: string; body?: unknown; signal?: AbortSignal }
+type Body = { data?: unknown; meta?: PageMeta; error?: { code: string; message: string; fields?: Record<string, string> } }
 
 /** Memanggil API Kosduls dan mengembalikan isi `data`. Selain itu, melempar ApiError. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T>(path: string, init?: Init): Promise<T> {
+  return (await request(path, init))?.data as T
+}
+
+/** Seperti `api`, untuk daftar yang dibagi per halaman. */
+export async function apiPage<T>(path: string, init?: Init): Promise<{ data: T[]; meta: PageMeta }> {
+  return (await request(path, init)) as { data: T[]; meta: PageMeta }
+}
+
+async function request(path: string, init: Init = {}): Promise<Body | undefined> {
   let res: Response
   try {
     res = await fetch(BASE + path, {
@@ -31,10 +43,10 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new ApiError(0, 'network_error', 'Tidak bisa terhubung. Periksa koneksi internet, lalu coba lagi.')
   }
 
-  if (res.status === 204) return undefined as T
+  if (res.status === 204) return undefined
 
   const body = (await res.json().catch(() => null)) as Body | null
-  if (res.ok && body && 'data' in body) return body.data as T
+  if (res.ok && body && 'data' in body) return body
   if (body?.error) throw new ApiError(res.status, body.error.code, body.error.message, body.error.fields)
   throw new ApiError(res.status, 'unexpected_response', 'Server memberi jawaban yang tidak dikenali. Coba lagi sebentar.')
 }
