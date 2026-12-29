@@ -14,6 +14,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Pesan per kolom formulir, misalnya { email: 'Isi email.' }. */
+export const fieldErrors = (error: Error | null): Record<string, string> => (error instanceof ApiError ? error.fields : {})
+
 export type PageMeta = { page: number; per_page: number; total: number }
 
 type Init = { method?: string; body?: unknown; signal?: AbortSignal }
