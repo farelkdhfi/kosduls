@@ -10,22 +10,45 @@ import (
 
 type Querier interface {
 	AddLoginAttempt(ctx context.Context, arg AddLoginAttemptParams) (int64, error)
+	AddPhoto(ctx context.Context, arg AddPhotoParams) (int64, error)
 	ClearLoginAttempts(ctx context.Context, arg ClearLoginAttemptsParams) error
 	CountLoginAttempts(ctx context.Context, arg CountLoginAttemptsParams) (CountLoginAttemptsRow, error)
+	// Tidak ada baris berarti propertinya tidak ada.
+	CountPropertyPhotos(ctx context.Context, id int64) (int64, error)
+	CountUnitPhotos(ctx context.Context, id int64) (int64, error)
+	CreateProperty(ctx context.Context, arg CreatePropertyParams) (int64, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
+	CreateUnit(ctx context.Context, arg CreateUnitParams) (int64, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DeleteExpiredAuthData(ctx context.Context) error
 	DeleteLoginAttempt(ctx context.Context, id int64) error
+	DeletePhoto(ctx context.Context, id int64) (string, error)
+	DeleteProperty(ctx context.Context, id int64) (int64, error)
 	DeleteSession(ctx context.Context, tokenHash []byte) error
+	DeleteUnit(ctx context.Context, id int64) (int64, error)
 	GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog, error)
+	GetProperty(ctx context.Context, id int64) (Property, error)
 	// Akun yang dinonaktifkan langsung kehilangan akses, walau sesinya masih ada.
 	GetSessionUser(ctx context.Context, tokenHash []byte) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
+	ListAdminProperties(ctx context.Context) ([]ListAdminPropertiesRow, error)
 	// Filter yang kosong (NULL) dilewati. total dihitung sebelum LIMIT.
 	ListCatalog(ctx context.Context, arg ListCatalogParams) ([]ListCatalogRow, error)
 	ListFacilities(ctx context.Context) ([]Facility, error)
+	// Foto unit tampil lebih dulu, lalu foto area bersama milik propertinya.
+	ListGallery(ctx context.Context, arg ListGalleryParams) ([]string, error)
+	// Semua foto properti beserta foto unit-unitnya.
+	ListPropertyPhotos(ctx context.Context, propertyID int64) ([]ListPropertyPhotosRow, error)
+	ListPropertyUnits(ctx context.Context, propertyID int64) ([]ListPropertyUnitsRow, error)
+	ListUnitPhotoIDs(ctx context.Context, unitID int64) ([]string, error)
+	LogActivity(ctx context.Context, arg LogActivityParams) error
+	// Foto sampul adalah foto dengan urutan terkecil.
+	SetCoverPhoto(ctx context.Context, id int64) (int64, error)
 	// Mengganti password sekaligus mengeluarkan semua sesi, dalam satu perintah.
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
+	// slug tidak ikut berubah, supaya tautan yang sudah dibagikan tetap bisa dibuka.
+	UpdateProperty(ctx context.Context, arg UpdatePropertyParams) (int64, error)
+	UpdateUnit(ctx context.Context, arg UpdateUnitParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

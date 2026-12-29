@@ -521,6 +521,8 @@ type UnitCatalog struct {
 	Longitude           pgtype.Float8      `json:"longitude"`
 	Rules               []string           `json:"rules"`
 	IsPublished         bool               `json:"is_published"`
+	UnderMaintenance    bool               `json:"under_maintenance"`
+	CoverPublicID       string             `json:"cover_public_id"`
 }
 
 type UnitFacility struct {

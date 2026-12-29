@@ -3,6 +3,7 @@
 SELECT
     slug, name, monthly_price, size_m2, status, facility_slugs, facility_names,
     property_slug, property_name, property_type, occupant_policy, city, latitude, longitude,
+    cover_public_id,
     count(*) OVER () AS total
 FROM unit_catalog
 WHERE is_published
@@ -24,3 +25,9 @@ LIMIT sqlc.arg('page_limit') OFFSET sqlc.arg('page_offset');
 -- name: GetCatalogUnit :one
 SELECT * FROM unit_catalog
 WHERE slug = $1 AND is_published;
+
+-- name: ListGallery :many
+-- Foto unit tampil lebih dulu, lalu foto area bersama milik propertinya.
+SELECT public_id FROM photos
+WHERE unit_id = sqlc.arg('unit_id')::bigint OR property_id = sqlc.arg('property_id')::bigint
+ORDER BY (unit_id IS NULL), sort_order, id;
