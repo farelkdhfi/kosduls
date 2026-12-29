@@ -57,6 +57,10 @@ export const useUnit = (slug: string) =>
     queryFn: ({ signal }) => api<UnitDetail>(`/units/${encodeURIComponent(slug)}`, { signal }),
   })
 
+/** Pengaturan pemilik yang boleh dilihat pengunjung. */
+export const useSite = () =>
+  useQuery({ queryKey: ['site'], queryFn: ({ signal }) => api<{ whatsapp: string }>('/site', { signal }) })
+
 export const useFacilities = () =>
   useQuery({
     queryKey: ['facilities'],

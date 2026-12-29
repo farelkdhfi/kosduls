@@ -56,12 +56,12 @@ export const useProperty = (id: string) =>
   })
 
 /** Setelah data berubah, halaman pemilik dan katalog publik sama-sama dimuat ulang. */
-function useChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
+export function useChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
   const client = useQueryClient()
   return useMutation({
     mutationFn,
     onSuccess: () => {
-      for (const key of ['admin', 'units', 'unit']) void client.invalidateQueries({ queryKey: [key] })
+      for (const key of ['admin', 'units', 'unit', 'site']) void client.invalidateQueries({ queryKey: [key] })
     },
   })
 }
