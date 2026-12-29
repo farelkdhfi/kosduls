@@ -17,7 +17,7 @@ Butuh Go (versi di `backend/go.mod`), Node.js 22, dan satu database Neon.
 
 **Backend**
 
-1. Masuk ke folder `backend`, salin `.env.example` menjadi `.env`, lalu isi alamat database dari Neon.
+1. Masuk ke folder `backend`, salin `.env.example` menjadi `.env`, lalu isi alamat database dari Neon dan kunci dari Cloudinary. Tanpa Cloudinary aplikasi tetap jalan, tapi foto tidak bisa diunggah.
 2. `go run ./cmd/migrate up`
 3. `go run ./cmd/seed` (sekali saja, untuk mengisi data contoh)
 4. `go run ./cmd/api`
@@ -54,4 +54,5 @@ Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file
 - **Aturan penting dijaga database.** Satu unit hanya punya satu sewa aktif, dan satu tagihan hanya punya satu pembayaran yang menunggu atau diterima, walau permintaan datang bersamaan.
 - **Sesi disimpan di database, bukan JWT.** Keluar, ganti password, dan menonaktifkan akun langsung berlaku di semua perangkat.
 - **Percobaan login dibatasi lewat database**, karena Cloud Run bisa menjalankan beberapa instance yang tidak berbagi memori.
+- **Foto dikecilkan di browser sebelum diunggah.** Unggahan lebih cepat di sinyal lemah, dan lokasi GPS di dalam foto ikut hilang.
 - **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.
