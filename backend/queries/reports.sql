@@ -6,7 +6,8 @@ SELECT
     (SELECT count(*) FROM invoice_overview WHERE status = 'telat') AS overdue_count,
     (SELECT coalesce(sum(amount), 0) FROM invoice_overview WHERE status = 'telat')::bigint AS overdue_amount,
     (SELECT count(*) FROM payments WHERE status = 'menunggu') AS pending_payments,
-    (SELECT count(*) FROM inquiries WHERE status = 'baru') AS new_inquiries;
+    (SELECT count(*) FROM inquiries WHERE status = 'baru') AS new_inquiries,
+    (SELECT count(*) FROM complaints WHERE status = 'baru') AS new_complaints;
 
 -- name: ReportByMonth :many
 -- Pemasukan dihitung di bulan uangnya diterima, bukan bulan tagihannya. Bulan

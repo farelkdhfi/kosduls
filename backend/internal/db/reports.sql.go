@@ -19,7 +19,8 @@ SELECT
     (SELECT count(*) FROM invoice_overview WHERE status = 'telat') AS overdue_count,
     (SELECT coalesce(sum(amount), 0) FROM invoice_overview WHERE status = 'telat')::bigint AS overdue_amount,
     (SELECT count(*) FROM payments WHERE status = 'menunggu') AS pending_payments,
-    (SELECT count(*) FROM inquiries WHERE status = 'baru') AS new_inquiries
+    (SELECT count(*) FROM inquiries WHERE status = 'baru') AS new_inquiries,
+    (SELECT count(*) FROM complaints WHERE status = 'baru') AS new_complaints
 `
 
 type GetSummaryRow struct {
@@ -30,6 +31,7 @@ type GetSummaryRow struct {
 	OverdueAmount   int64 `json:"overdue_amount"`
 	PendingPayments int64 `json:"pending_payments"`
 	NewInquiries    int64 `json:"new_inquiries"`
+	NewComplaints   int64 `json:"new_complaints"`
 }
 
 func (q *Queries) GetSummary(ctx context.Context) (GetSummaryRow, error) {
@@ -43,6 +45,7 @@ func (q *Queries) GetSummary(ctx context.Context) (GetSummaryRow, error) {
 		&i.OverdueAmount,
 		&i.PendingPayments,
 		&i.NewInquiries,
+		&i.NewComplaints,
 	)
 	return i, err
 }
