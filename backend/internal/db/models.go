@@ -490,6 +490,31 @@ type Unit struct {
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
 
+type UnitCatalog struct {
+	ID                  int64              `json:"id"`
+	Slug                string             `json:"slug"`
+	Name                string             `json:"name"`
+	Description         string             `json:"description"`
+	MonthlyPrice        int64              `json:"monthly_price"`
+	SizeM2              pgtype.Int4        `json:"size_m2"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	Status              string             `json:"status"`
+	FacilitySlugs       []string           `json:"facility_slugs"`
+	FacilityNames       []string           `json:"facility_names"`
+	PropertyID          int64              `json:"property_id"`
+	PropertySlug        string             `json:"property_slug"`
+	PropertyName        string             `json:"property_name"`
+	PropertyType        PropertyType       `json:"property_type"`
+	PropertyDescription string             `json:"property_description"`
+	OccupantPolicy      OccupantPolicy     `json:"occupant_policy"`
+	Address             string             `json:"address"`
+	City                string             `json:"city"`
+	Latitude            pgtype.Float8      `json:"latitude"`
+	Longitude           pgtype.Float8      `json:"longitude"`
+	Rules               []string           `json:"rules"`
+	IsPublished         bool               `json:"is_published"`
+}
+
 type UnitFacility struct {
 	UnitID     int64 `json:"unit_id"`
 	FacilityID int64 `json:"facility_id"`
