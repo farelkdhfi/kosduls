@@ -20,7 +20,7 @@ export function TextField({ label, hint, error, children, ...input }: FieldProps
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className="min-h-12 w-full min-w-0 rounded-control bg-transparent px-4"
+          className="min-h-12 w-full min-w-0 rounded-control bg-transparent px-4 file:my-2 file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-1.5 file:font-semibold"
         />
         {children}
       </div>

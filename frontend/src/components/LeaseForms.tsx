@@ -76,6 +76,11 @@ function StartLeaseForm({ tenantId, units, settings, initialUnit }: StartProps) 
         <MoneyField key={unit?.id} label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={unit?.monthly_price} error={errors.monthly_rent} />
         <MoneyField label="Deposit (Rp)" name="deposit" defaultValue={settings.default_deposit} hint="Isi 0 kalau tanpa deposit." error={errors.deposit} />
       </div>
+      {dueDay !== dueDayFrom(date) && !date.endsWith('-01') && (
+        <p className="rounded-control bg-surface px-4 py-3 text-sm leading-relaxed">
+          Karena jatuh temponya berbeda dari tanggal masuk, tagihan pertama dihitung per hari sampai akhir bulan. Bulan berikutnya penuh.
+        </p>
+      )}
       <FormError error={start.error} />
       <SubmitButton pending={start.isPending}>Mulai sewa</SubmitButton>
     </form>
