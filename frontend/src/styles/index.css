@@ -12,6 +12,9 @@
   --color-sky: #b9dcf6;
   --color-sky-soft: #e6f2fb;
   --color-sky-deep: #1f5f94;
+  /* Pasangan ini lolos pemeriksaan buta warna dan kontras terhadap putih. */
+  --color-chart-income: #2a78b8;
+  --color-chart-expense: #d97a2b;
   --color-danger: #b3261e;
   --color-danger-soft: #fdecea;
 

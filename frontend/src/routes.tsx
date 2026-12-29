@@ -4,6 +4,8 @@ import { AccountLayout } from './layouts/AccountLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { adminNav, tenantNav } from './lib/navigation'
 import { AccountPage } from './pages/AccountPage'
+import { ActivityPage } from './pages/admin/ActivityPage'
+import { ExpensesPage } from './pages/admin/ExpensesPage'
 import { InquiriesPage } from './pages/admin/InquiriesPage'
 import { InvoicesPage } from './pages/admin/InvoicesPage'
 import { NewTenantPage } from './pages/admin/NewTenantPage'
@@ -11,7 +13,9 @@ import { PaymentsPage } from './pages/admin/PaymentsPage'
 import { PropertiesPage } from './pages/admin/PropertiesPage'
 import { PropertyFormPage } from './pages/admin/PropertyFormPage'
 import { PropertyPage } from './pages/admin/PropertyPage'
+import { ReportsPage } from './pages/admin/ReportsPage'
 import { SettingsPage } from './pages/admin/SettingsPage'
+import { SummaryPage } from './pages/admin/SummaryPage'
 import { TenantPage } from './pages/admin/TenantPage'
 import { TenantsPage } from './pages/admin/TenantsPage'
 import { UnitFormPage } from './pages/admin/UnitFormPage'
@@ -48,7 +52,7 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { path: 'akun', element: <AccountPage /> },
-          { index: true, element: <UpcomingPage title="Ringkasan" stage={7} /> },
+          { index: true, element: <SummaryPage /> },
           { path: 'properti', element: <PropertiesPage /> },
           { path: 'properti/baru', element: <PropertyFormPage /> },
           { path: 'properti/:propertyId', element: <PropertyPage /> },
@@ -63,9 +67,9 @@ export const routes: RouteObject[] = [
           { path: 'tagihan', element: <InvoicesPage /> },
           { path: 'pembayaran', element: <PaymentsPage /> },
           { path: 'keluhan', element: <UpcomingPage title="Keluhan" stage={8} /> },
-          { path: 'pengeluaran', element: <UpcomingPage title="Pengeluaran" stage={7} /> },
-          { path: 'laporan', element: <UpcomingPage title="Laporan" stage={7} /> },
-          { path: 'aktivitas', element: <UpcomingPage title="Aktivitas" stage={7} /> },
+          { path: 'pengeluaran', element: <ExpensesPage /> },
+          { path: 'laporan', element: <ReportsPage /> },
+          { path: 'aktivitas', element: <ActivityPage /> },
         ],
       },
       {

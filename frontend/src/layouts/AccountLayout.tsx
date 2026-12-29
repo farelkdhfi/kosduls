@@ -73,7 +73,7 @@ export function AccountLayout({ nav, label }: { nav: NavItem[]; label: string })
           </div>
         </div>
       </aside>
-      <main className="px-5 py-8 md:px-10 lg:py-10">
+      <main className="min-w-0 px-5 py-8 md:px-10 lg:py-10">
         <Outlet />
       </main>
       <ScrollRestoration />

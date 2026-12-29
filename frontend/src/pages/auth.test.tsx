@@ -99,7 +99,7 @@ it('password awal wajib diganti sebelum membuka halaman lain', async () => {
 
 it('keluar menghapus akses ke halaman terkunci', async () => {
   session = owner
-  const router = open('/admin')
+  const router = open('/admin/aktivitas')
   await userEvent.click(await screen.findByRole('button', { name: 'Keluar' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/masuk'))
 })
