@@ -38,6 +38,60 @@ export function TextField({ label, hint, error, children, ...input }: FieldProps
   )
 }
 
+type AreaProps = Omit<ComponentProps<'textarea'>, 'id' | 'className'> & { label: string; hint?: string; error?: string }
+
+export function TextArea({ label, hint, error, ...input }: AreaProps) {
+  const id = useId()
+  return (
+    <div>
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      <textarea
+        rows={4}
+        {...input}
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={hint || error ? `${id}-note` : undefined}
+        className={`mt-2 block w-full rounded-control border bg-white px-4 py-3 leading-relaxed focus:border-ink ${error ? 'border-danger' : 'border-line'}`}
+      />
+      {(error || hint) && (
+        <p id={`${id}-note`} className={`mt-2 text-sm ${error ? 'font-medium text-danger' : 'text-muted'}`}>
+          {error || hint}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Kolom rupiah dengan titik ribuan. Baca nilainya dengan `readNumber`. */
+export function MoneyField({ defaultValue, ...props }: Omit<FieldProps, 'type' | 'defaultValue' | 'children'> & { defaultValue?: number }) {
+  return (
+    <TextField
+      {...props}
+      inputMode="numeric"
+      autoComplete="off"
+      defaultValue={defaultValue?.toLocaleString('id-ID')}
+      onInput={(e) => {
+        const digits = e.currentTarget.value.replace(/\D/g, '').slice(0, 10)
+        e.currentTarget.value = digits && Number(digits).toLocaleString('id-ID')
+      }}
+    />
+  )
+}
+
+export function CheckField({ label, hint, ...input }: Omit<ComponentProps<'input'>, 'type' | 'className'> & { label: string; hint?: string }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3">
+      <input {...input} type="checkbox" className="mt-0.5 size-5 shrink-0 cursor-pointer accent-ink" />
+      <span>
+        <span className="font-semibold">{label}</span>
+        {hint && <span className="block text-sm text-muted">{hint}</span>}
+      </span>
+    </label>
+  )
+}
+
 export function PasswordField(props: Omit<FieldProps, 'type' | 'children'>) {
   const [visible, setVisible] = useState(false)
   const Icon = visible ? EyeOff : Eye
