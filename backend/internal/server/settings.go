@@ -2,6 +2,8 @@ package server
 
 import (
 	"net/http"
+	"regexp"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -11,6 +13,8 @@ import (
 
 // Tanggal 29 sampai 31 tidak ada di semua bulan, jadi jatuh tempo dibatasi 28.
 const maxDueDay = 28
+
+var accountNumber = regexp.MustCompile(`^\d{5,20}$`)
 
 // getSite berisi pengaturan yang boleh dilihat pengunjung. Pengaturan lain
 // seperti deposit sengaja tidak ikut.
@@ -33,7 +37,10 @@ func (s *Server) getSettings(c *gin.Context) {
 	if set.DefaultDueDay.Valid {
 		dueDay = &set.DefaultDueDay.Int16
 	}
-	respondData(c, http.StatusOK, gin.H{"whatsapp": set.Whatsapp, "default_due_day": dueDay, "default_deposit": set.DefaultDeposit})
+	respondData(c, http.StatusOK, gin.H{
+		"whatsapp": set.Whatsapp, "default_due_day": dueDay, "default_deposit": set.DefaultDeposit, "invoice_lead_days": set.InvoiceLeadDays,
+		"bank_name": set.BankName, "bank_account_number": set.BankAccountNumber, "bank_account_name": set.BankAccountName,
+	})
 }
 
 func (s *Server) updateSettings(c *gin.Context) {
@@ -41,6 +48,11 @@ func (s *Server) updateSettings(c *gin.Context) {
 		WhatsApp       string `json:"whatsapp"`
 		DefaultDueDay  *int16 `json:"default_due_day"`
 		DefaultDeposit int64  `json:"default_deposit"`
+		// Kosong berarti 7 hari.
+		InvoiceLeadDays   *int16 `json:"invoice_lead_days"`
+		BankName          string `json:"bank_name"`
+		BankAccountNumber string `json:"bank_account_number"`
+		BankAccountName   string `json:"bank_account_name"`
 	}
 	if !decodeJSON(c, &in) {
 		return
@@ -49,7 +61,22 @@ func (s *Server) updateSettings(c *gin.Context) {
 	if in.WhatsApp != "" {
 		in.WhatsApp = f.phone("whatsapp", in.WhatsApp)
 	}
-	params := db.UpdateSettingsParams{Whatsapp: in.WhatsApp, DefaultDeposit: in.DefaultDeposit}
+	params := db.UpdateSettingsParams{
+		Whatsapp: in.WhatsApp, DefaultDeposit: in.DefaultDeposit, InvoiceLeadDays: 7,
+		BankName:          f.text("bank_name", in.BankName, false, 60),
+		BankAccountName:   f.text("bank_account_name", in.BankAccountName, false, 100),
+		BankAccountNumber: phoneFiller.Replace(strings.TrimSpace(in.BankAccountNumber)),
+	}
+	if in.InvoiceLeadDays != nil {
+		params.InvoiceLeadDays = *in.InvoiceLeadDays
+		f.require(params.InvoiceLeadDays >= 0 && params.InvoiceLeadDays <= 28, "invoice_lead_days", "Isi antara 0 dan 28 hari.")
+	}
+	if params.BankName+params.BankAccountName+params.BankAccountNumber != "" {
+		// Rekening yang setengah terisi bisa membuat penyewa salah transfer.
+		f.require(params.BankName != "", "bank_name", "Isi nama banknya juga.")
+		f.require(params.BankAccountName != "", "bank_account_name", "Isi nama pemilik rekeningnya juga.")
+		f.require(accountNumber.MatchString(params.BankAccountNumber), "bank_account_number", "Isi nomor rekening dengan 5 sampai 20 angka.")
+	}
 	if in.DefaultDueDay != nil {
 		f.dueDay("default_due_day", *in.DefaultDueDay)
 		params.DefaultDueDay = pgtype.Int2{Int16: *in.DefaultDueDay, Valid: true}
