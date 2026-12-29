@@ -4,12 +4,16 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/mail"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // checker mengumpulkan kesalahan isian, supaya semuanya dilaporkan sekaligus.
@@ -80,4 +84,56 @@ func slugify(name string) string {
 		return s
 	}
 	return "hunian"
+}
+
+// parseEmail merapikan email dan memastikan bentuknya lengkap.
+func parseEmail(raw string) (string, bool) {
+	email := strings.ToLower(strings.TrimSpace(raw))
+	addr, err := mail.ParseAddress(email)
+	return email, err == nil && addr.Address == email && len(email) <= 254
+}
+
+var (
+	indonesianPhone = regexp.MustCompile(`^62[2-9]\d{6,12}$`)
+	foreignPhone    = regexp.MustCompile(`^[1-9]\d{7,14}$`)
+	phoneFiller     = strings.NewReplacer(" ", "", "-", "", ".", "", "(", "", ")", "")
+)
+
+// parsePhone menyamakan 0812-3456-7890, +62 812..., dan 62812... menjadi satu
+// bentuk: 6281234567890. Bentuk ini langsung bisa dipakai di tautan WhatsApp.
+// Nomor luar negeri harus diawali tanda +.
+func parsePhone(raw string) (string, bool) {
+	digits, plus := strings.CutPrefix(phoneFiller.Replace(strings.TrimSpace(raw)), "+")
+	switch {
+	case plus && !strings.HasPrefix(digits, "62"):
+		return digits, foreignPhone.MatchString(digits)
+	case strings.HasPrefix(digits, "0"):
+		digits = "62" + digits[1:]
+	case strings.HasPrefix(digits, "8"):
+		digits = "62" + digits
+	}
+	return digits, indonesianPhone.MatchString(digits)
+}
+
+func (f checker) phone(field, value string) string {
+	phone, ok := parsePhone(value)
+	f.require(ok, field, "Isi nomor yang lengkap, misalnya 0812 3456 7890.")
+	return phone
+}
+
+// Kos dan pemiliknya ada di zona WIB, sedangkan server Cloud Run memakai UTC.
+// Tanpa ini, "hari ini" salah setiap pukul 00.00 sampai 07.00.
+var wib = time.FixedZone("WIB", 7*60*60)
+
+func today() time.Time {
+	y, m, d := time.Now().In(wib).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// date membaca tanggal YYYY-MM-DD yang berada di antara dua batas, keduanya termasuk.
+func (f checker) date(field, value string, earliest, latest time.Time, message string) pgtype.Date {
+	t, err := time.Parse(time.DateOnly, value)
+	f.require(err == nil, field, "Pilih tanggal.")
+	f.require(!t.Before(earliest) && !t.After(latest), field, message)
+	return pgtype.Date{Time: t, Valid: true}
 }
