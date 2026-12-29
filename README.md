@@ -56,4 +56,6 @@ Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file
 - **Percobaan login dibatasi lewat database**, karena Cloud Run bisa menjalankan beberapa instance yang tidak berbagi memori.
 - **Foto dikecilkan di browser sebelum diunggah.** Unggahan lebih cepat di sinyal lemah, dan lokasi GPS di dalam foto ikut hilang.
 - **Harga dan jatuh tempo disalin ke data sewa.** Mengubah harga kamar atau pengaturan tidak mengubah sewa yang sedang berjalan.
+- **Tagihan dibuat saat halamannya dibuka, bukan lewat jadwal.** Cloud Run mati saat tidak ada pengunjung, sedangkan perintah pembuatannya aman dijalankan berkali-kali.
+- **Bukti bayar tidak punya alamat publik.** Gambarnya diambil lewat backend setelah pemiliknya diperiksa.
 - **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.
