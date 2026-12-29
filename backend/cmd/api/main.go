@@ -18,6 +18,7 @@ import (
 	"kosduls/backend/internal/config"
 	"kosduls/backend/internal/database"
 	"kosduls/backend/internal/db"
+	"kosduls/backend/internal/media"
 	"kosduls/backend/internal/server"
 )
 
@@ -49,9 +50,18 @@ func run(log *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	// Tetap nil kalau belum diatur. Jangan isi dengan *Cloudinary yang kosong,
+	// karena interface yang berisi pointer nil tidak sama dengan nil.
+	var photos server.PhotoStore
+	if cfg.HasCloudinary() {
+		photos = media.NewCloudinary(cfg.CloudinaryCloudName, cfg.CloudinaryAPIKey, cfg.CloudinaryAPISecret)
+	} else {
+		log.Warn("Cloudinary belum diatur, jadi foto tidak bisa diunggah atau ditampilkan")
+	}
+
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           server.New(cfg, log, pool, db.New(pool)).Handler(),
+		Handler:           server.New(cfg, log, pool, db.New(pool), photos).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

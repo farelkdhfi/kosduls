@@ -129,7 +129,7 @@ type client struct {
 
 func newClient(t *testing.T, cfg config.Config, store db.Querier) *client {
 	gin.SetMode(gin.TestMode)
-	return &client{t: t, handler: New(cfg, slog.New(slog.DiscardHandler), fakePinger{}, store).Handler(), headers: map[string]string{}}
+	return &client{t: t, handler: New(cfg, slog.New(slog.DiscardHandler), fakePinger{}, store, nil).Handler(), headers: map[string]string{}}
 }
 
 func (c *client) do(method, path, body string) (int, string, *httptest.ResponseRecorder) {
@@ -301,7 +301,7 @@ func TestProductionCookie(t *testing.T) {
 func TestRequireRole(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	store := newStore()
-	s := New(config.Config{}, slog.New(slog.DiscardHandler), fakePinger{}, store)
+	s := New(config.Config{}, slog.New(slog.DiscardHandler), fakePinger{}, store, nil)
 	r := gin.New()
 	r.GET("/admin", s.requireRole(db.UserRoleOwner), func(c *gin.Context) { c.Status(http.StatusOK) })
 	r.GET("/tenant", s.requireRole(db.UserRoleTenant), func(c *gin.Context) { c.Status(http.StatusOK) })

@@ -256,7 +256,7 @@ func (s *Server) requireLogin() gin.HandlerFunc {
 	}
 }
 
-// requireRole dipasang di grup /admin dan /tenant mulai tahap 4. Akun yang masih
+// requireRole dipasang di grup /admin, dan nanti di /tenant. Akun yang masih
 // memakai password awal harus menggantinya dulu.
 func (s *Server) requireRole(roles ...db.UserRole) gin.HandlerFunc {
 	login := s.requireLogin()

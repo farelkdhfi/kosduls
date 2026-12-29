@@ -23,10 +23,11 @@ type Server struct {
 	log     *slog.Logger
 	pinger  Pinger
 	queries db.Querier
+	photos  PhotoStore // nil kalau Cloudinary belum diatur
 }
 
-func New(cfg config.Config, log *slog.Logger, pinger Pinger, queries db.Querier) *Server {
-	return &Server{cfg: cfg, log: log, pinger: pinger, queries: queries}
+func New(cfg config.Config, log *slog.Logger, pinger Pinger, queries db.Querier, photos PhotoStore) *Server {
+	return &Server{cfg: cfg, log: log, pinger: pinger, queries: queries, photos: photos}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -55,6 +56,21 @@ func (s *Server) Handler() http.Handler {
 	v1.POST("/auth/logout", s.logout)
 	v1.GET("/auth/me", s.requireLogin(), s.me)
 	v1.PUT("/auth/password", s.requireLogin(), s.changePassword)
+
+	// Penjagaan dipasang di grup, jadi endpoint admin baru otomatis ikut terkunci.
+	admin := v1.Group("/admin", s.requireRole(db.UserRoleOwner))
+	admin.GET("/properties", s.listProperties)
+	admin.POST("/properties", s.createProperty)
+	admin.GET("/properties/:id", s.getProperty)
+	admin.PUT("/properties/:id", s.updateProperty)
+	admin.DELETE("/properties/:id", s.deleteProperty)
+	admin.POST("/properties/:id/photos", s.uploadPropertyPhoto)
+	admin.POST("/properties/:id/units", s.createUnit)
+	admin.PUT("/units/:id", s.updateUnit)
+	admin.DELETE("/units/:id", s.deleteUnit)
+	admin.POST("/units/:id/photos", s.uploadUnitPhoto)
+	admin.POST("/photos/:id/cover", s.setCoverPhoto)
+	admin.DELETE("/photos/:id", s.deletePhoto)
 	return r
 }
 

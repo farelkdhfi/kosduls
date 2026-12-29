@@ -85,7 +85,7 @@ func serve(t *testing.T, q db.Querier, path string) (int, map[string]any) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	rec := httptest.NewRecorder()
-	New(config.Config{}, slog.New(slog.DiscardHandler), fakePinger{}, q).Handler().
+	New(config.Config{}, slog.New(slog.DiscardHandler), fakePinger{}, q, nil).Handler().
 		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
 	var body map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
