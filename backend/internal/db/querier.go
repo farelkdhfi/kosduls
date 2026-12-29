@@ -9,10 +9,23 @@ import (
 )
 
 type Querier interface {
+	AddLoginAttempt(ctx context.Context, arg AddLoginAttemptParams) (int64, error)
+	ClearLoginAttempts(ctx context.Context, arg ClearLoginAttemptsParams) error
+	CountLoginAttempts(ctx context.Context, arg CountLoginAttemptsParams) (CountLoginAttemptsRow, error)
+	CreateSession(ctx context.Context, arg CreateSessionParams) error
+	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteExpiredAuthData(ctx context.Context) error
+	DeleteLoginAttempt(ctx context.Context, id int64) error
+	DeleteSession(ctx context.Context, tokenHash []byte) error
 	GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog, error)
+	// Akun yang dinonaktifkan langsung kehilangan akses, walau sesinya masih ada.
+	GetSessionUser(ctx context.Context, tokenHash []byte) (User, error)
+	GetUserByEmail(ctx context.Context, email string) (User, error)
 	// Filter yang kosong (NULL) dilewati. total dihitung sebelum LIMIT.
 	ListCatalog(ctx context.Context, arg ListCatalogParams) ([]ListCatalogRow, error)
 	ListFacilities(ctx context.Context) ([]Facility, error)
+	// Mengganti password sekaligus mengeluarkan semua sesi, dalam satu perintah.
+	SetPassword(ctx context.Context, arg SetPasswordParams) error
 }
 
 var _ Querier = (*Queries)(nil)
