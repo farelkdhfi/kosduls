@@ -33,12 +33,13 @@ export async function apiPage<T>(path: string, init?: Init): Promise<{ data: T[]
 }
 
 async function request(path: string, init: Init = {}): Promise<Body | undefined> {
+  const isForm = init.body instanceof FormData
   let res: Response
   try {
     res = await fetch(BASE + path, {
       method: init.method ?? 'GET',
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers: init.body === undefined || isForm ? undefined : { 'Content-Type': 'application/json' },
+      body: init.body === undefined ? undefined : isForm ? (init.body as FormData) : JSON.stringify(init.body),
       signal: init.signal,
     })
   } catch (cause) {
