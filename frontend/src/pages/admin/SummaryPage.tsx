@@ -56,13 +56,14 @@ function Todo({ summary: s }: { summary: Summary }) {
     { count: s.pending_payments, to: '/admin/pembayaran', text: `${s.pending_payments} bukti bayar menunggu diperiksa` },
     { count: s.overdue_count, to: '/admin/tagihan?status=telat', text: `${s.overdue_count} tagihan telat, total ${formatRupiah(s.overdue_amount)}` },
     { count: s.new_inquiries, to: '/admin/permintaan', text: `${s.new_inquiries} permintaan survei atau booking baru` },
+    { count: s.new_complaints, to: '/admin/keluhan', text: `${s.new_complaints} keluhan baru dari penyewa` },
   ].filter((item) => item.count > 0)
 
   return (
     <Card>
       <h2 className="text-xl font-semibold">Perlu diurus</h2>
       {items.length === 0 ? (
-        <p className="mt-3 leading-relaxed text-muted">Tidak ada. Semua tagihan yang jatuh tempo sudah dibayar, dan semua permintaan sudah dibalas.</p>
+        <p className="mt-3 leading-relaxed text-muted">Tidak ada. Tidak ada tagihan telat, dan semua permintaan serta keluhan sudah ditanggapi.</p>
       ) : (
         <ul className="mt-3 -mb-3 divide-y divide-line">
           {items.map((item) => (

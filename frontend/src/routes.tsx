@@ -5,6 +5,7 @@ import { PublicLayout } from './layouts/PublicLayout'
 import { adminNav, tenantNav } from './lib/navigation'
 import { AccountPage } from './pages/AccountPage'
 import { ActivityPage } from './pages/admin/ActivityPage'
+import { ComplaintsPage } from './pages/admin/ComplaintsPage'
 import { ExpensesPage } from './pages/admin/ExpensesPage'
 import { InquiriesPage } from './pages/admin/InquiriesPage'
 import { InvoicesPage } from './pages/admin/InvoicesPage'
@@ -23,10 +24,11 @@ import { CrashPage, NotFoundPage } from './pages/ErrorPages'
 import { FaqPage } from './pages/FaqPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
+import { MyComplaintsPage } from './pages/tenant/MyComplaintsPage'
+import { MyHomePage } from './pages/tenant/MyHomePage'
 import { MyInvoicesPage } from './pages/tenant/MyInvoicesPage'
 import { SearchPage } from './pages/SearchPage'
 import { UnitPage } from './pages/UnitPage'
-import { UpcomingPage } from './pages/UpcomingPage'
 
 export const routes: RouteObject[] = [
   {
@@ -66,7 +68,7 @@ export const routes: RouteObject[] = [
           { path: 'pengaturan', element: <SettingsPage /> },
           { path: 'tagihan', element: <InvoicesPage /> },
           { path: 'pembayaran', element: <PaymentsPage /> },
-          { path: 'keluhan', element: <UpcomingPage title="Keluhan" stage={8} /> },
+          { path: 'keluhan', element: <ComplaintsPage /> },
           { path: 'pengeluaran', element: <ExpensesPage /> },
           { path: 'laporan', element: <ReportsPage /> },
           { path: 'aktivitas', element: <ActivityPage /> },
@@ -81,9 +83,9 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { path: 'akun', element: <AccountPage /> },
-          { index: true, element: <UpcomingPage title="Hunian saya" stage={8} /> },
+          { index: true, element: <MyHomePage /> },
           { path: 'tagihan', element: <MyInvoicesPage /> },
-          { path: 'keluhan', element: <UpcomingPage title="Keluhan" stage={8} /> },
+          { path: 'keluhan', element: <MyComplaintsPage /> },
         ],
       },
     ],

@@ -13,7 +13,7 @@ const calls: { key: string; body: unknown }[] = []
 const ok = (data: unknown, status = 200) => Response.json({ data }, { status })
 const month = today().slice(0, 7)
 const summary: Summary = {
-  units: 9, occupied: 2, maintenance: 1, overdue_count: 1, overdue_amount: 300000, pending_payments: 0, new_inquiries: 2,
+  units: 9, occupied: 2, maintenance: 1, overdue_count: 1, overdue_amount: 300000, pending_payments: 0, new_inquiries: 2, new_complaints: 0,
   months: [{ month: '2026-12', income: 750000, expenses: 250000 }, { month: '2027-01', income: 0, expenses: 100000 }],
 }
 
