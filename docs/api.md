@@ -1,0 +1,124 @@
+# Kontrak API Kosduls
+
+Alamat dasar: `/api/v1`. Backend dan frontend mengikuti dokumen ini. Kalau perlu berubah, ubah dokumennya dulu lewat pull request.
+
+## Aturan umum
+
+- Isi permintaan dan jawaban berupa JSON, kecuali unggahan file (`multipart/form-data`) dan unduhan.
+- Berhasil: `{"data": ...}`. Daftar berhalaman menambahkan `"meta": {"page": 1, "per_page": 12, "total": 40}`.
+- Gagal: `{"error": {"code": "invalid_input", "message": "...", "fields": {"phone": "Wajib diisi"}}}`. `fields` hanya ada untuk kesalahan isian.
+- Uang: bilangan bulat rupiah. Tanggal: `YYYY-MM-DD`. Waktu: RFC 3339.
+- Login memakai cookie `httpOnly`. Frontend tidak pernah memegang token.
+
+| Status | Arti |
+|---|---|
+| 401 | Belum login |
+| 403 | Login, tapi tidak berhak |
+| 404 | Tidak ada, atau bukan milik penyewa ini |
+| 409 | Bentrok, misalnya unit sudah terisi |
+| 422 | Isian salah |
+| 429 | Terlalu banyak percobaan |
+
+Nilai tetap:
+
+- Tipe properti: `kos`, `kontrakan`. Penghuni: `putra`, `putri`, `campur`.
+- Status unit (dihitung): `tersedia`, `terisi`, `perbaikan`.
+- Permintaan: `baru`, `diproses`, `diterima`, `ditolak`. Tipe: `survei`, `booking`.
+- Status tagihan (dihitung): `belum_bayar`, `menunggu`, `telat`, `lunas`.
+- Pembayaran: `menunggu`, `diterima`, `ditolak`. Metode: `transfer`, `tunai`.
+- Keluhan: `baru`, `dikerjakan`, `selesai`.
+
+## Tahap 1 (sudah ada)
+
+| Endpoint | Jawaban `data` |
+|---|---|
+| `GET /health` | `{"status": "ok"}`, tanpa menyentuh database |
+| `GET /health/ready` | `{"status": "ok"}`, atau 503 kalau database mati |
+| `GET /facilities` | `[{"id": 1, "slug": "ac", "name": "AC"}]` |
+
+## Tahap 2: katalog
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /units` | Filter: `q`, `type`, `policy`, `min_price`, `max_price`, `facilities=ac,wifi`, `available=true`. Urutan: `sort=price_asc`, `price_desc`, `newest`. Halaman: `page`, `per_page` |
+| `GET /units/{slug}` | Detail unit dan propertinya |
+
+Satu unit di daftar:
+
+```json
+{
+  "slug": "kos-melati-kamar-1",
+  "name": "Kamar 1",
+  "monthly_price": 900000,
+  "size_m2": 12,
+  "status": "tersedia",
+  "cover_url": null,
+  "facilities": [{"slug": "ac", "name": "AC"}],
+  "property": {
+    "name": "Kos Melati", "type": "kos", "occupant_policy": "putri",
+    "city": "Tasikmalaya", "latitude": -7.33, "longitude": 108.22
+  }
+}
+```
+
+Detail menambahkan `description`, `photos: [{"url", "alt_text"}]`, serta `address`, `description`, dan `rules` di dalam `property`.
+
+## Tahap 3: login
+
+| Endpoint | Keterangan |
+|---|---|
+| `POST /auth/login` | `{"email", "password"}` |
+| `POST /auth/logout` | 204 |
+| `GET /auth/me` | `{"id", "name", "email", "role", "must_change_password"}` |
+| `PUT /auth/password` | `{"current_password", "new_password"}`. Semua sesi lain ikut keluar |
+
+## Tahap 4: properti (pemilik)
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET, POST /admin/properties` | Daftar, tambah |
+| `GET, PUT, DELETE /admin/properties/{id}` | 409 kalau masih punya unit |
+| `POST /admin/properties/{id}/units` | Tambah unit |
+| `PUT, DELETE /admin/units/{id}` | 409 kalau punya riwayat sewa |
+| `POST /admin/properties/{id}/photos`, `POST /admin/units/{id}/photos` | Unggah foto |
+| `DELETE /admin/photos/{id}` | Hapus foto |
+
+## Tahap 5: permintaan dan penyewa
+
+| Endpoint | Keterangan |
+|---|---|
+| `POST /inquiries` | Publik. `{"unit_slug", "type", "name", "phone", "preferred_date", "message"}` |
+| `GET /admin/inquiries`, `PATCH /admin/inquiries/{id}` | Daftar, ubah `status` dan `owner_note` |
+| `GET, POST /admin/tenants`, `GET, PUT /admin/tenants/{id}` | Data penyewa dan riwayat sewa |
+| `POST /admin/leases` | Mulai sewa. 409 kalau unit terisi |
+| `POST /admin/leases/{id}/end` | Akhiri sewa. `{"end_date"}` |
+
+## Tahap 6: tagihan dan bukti bayar
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /admin/invoices` | Filter: `status`, `period=2027-01` |
+| `POST /admin/invoices/{id}/cash-payments` | Catat bayar tunai |
+| `GET /admin/payments` | Bukti bayar, filter `status` |
+| `POST /admin/payments/{id}/accept` | Terima, kwitansi terbit |
+| `POST /admin/payments/{id}/reject` | `{"reason"}` wajib |
+| `GET /payments/{id}/proof`, `GET /payments/{id}/receipt` | Hanya pemilik dan penyewa yang bersangkutan |
+
+## Tahap 7: laporan (pemilik)
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /admin/summary` | Hunian, pemasukan bulan ini, tagihan telat |
+| `GET, POST /admin/expenses`, `PUT, DELETE /admin/expenses/{id}` | Pengeluaran |
+| `GET /admin/reports?from=2027-01&to=2027-03` | Tambah `format=csv` untuk mengunduh |
+| `GET /admin/activity` | Log aktivitas |
+
+## Tahap 8: penyewa
+
+| Endpoint | Keterangan |
+|---|---|
+| `GET /tenant/lease` | Sewa yang sedang berjalan |
+| `GET /tenant/invoices` | Tagihan dan riwayat bayar |
+| `POST /tenant/invoices/{id}/payments` | Unggah bukti: `proof`, `paid_on`. 409 kalau masih ada yang menunggu |
+| `GET, POST /tenant/complaints` | Keluhan sendiri |
+| `GET /admin/complaints`, `PATCH /admin/complaints/{id}` | Pemilik mengubah status |

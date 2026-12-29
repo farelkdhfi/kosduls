@@ -1,0 +1,45 @@
+# Kosduls
+
+Website untuk mencari, menyewa, dan mengelola kos serta kontrakan.
+
+| Bagian | Teknologi | Tempat jalan |
+|---|---|---|
+| `backend/` | Go, Gin, pgx, sqlc, goose | Google Cloud Run |
+| `frontend/` | React, TypeScript, Vite, Tailwind CSS | Cloudflare Workers |
+| Database | PostgreSQL | Neon |
+| Foto | Cloudinary | Cloudinary |
+
+Daftar endpoint ada di [docs/api.md](docs/api.md).
+
+## Menjalankan di komputer sendiri
+
+Butuh Go (versi di `backend/go.mod`), Node.js 22, dan satu database Neon.
+
+**Backend**
+
+1. Masuk ke folder `backend`, salin `.env.example` menjadi `.env`, lalu isi alamat database dari Neon.
+2. `go run ./cmd/migrate up`
+3. `go run ./cmd/api`
+4. Buka http://localhost:8080/api/v1/health/ready
+
+**Frontend** (di terminal lain)
+
+1. Masuk ke folder `frontend`, lalu `npm install`
+2. `npm run dev`
+3. Buka http://localhost:5173
+
+## Tes
+
+- Backend: `go test ./...`. Tes database hanya jalan kalau `TEST_DATABASE_URL` diisi. Tes itu menghapus isi database, jadi pakai database khusus tes. Di GitHub Actions, tes ini selalu jalan.
+- Frontend: `npm run lint`, `npm test`, `npm run build`
+
+## Mengubah database
+
+Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file migrasi yang sudah masuk `main`. Setelah mengubah `queries/`, pasang sqlc (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0`), lalu jalankan `sqlc generate` di folder `backend`.
+
+## Keputusan teknis
+
+- **Satu domain untuk website dan API.** Worker di Cloudflare meneruskan `/api/*` ke Cloud Run. Cookie login jadi lebih sederhana dan tidak perlu CORS.
+- **Status "terisi" dan "lunas" dihitung, tidak disimpan.** Sumbernya sewa aktif dan pembayaran yang diterima, jadi tidak ada dua data yang bisa saling berbeda.
+- **Aturan penting dijaga database.** Satu unit hanya punya satu sewa aktif, dan satu tagihan hanya punya satu pembayaran yang menunggu atau diterima, walau permintaan datang bersamaan.
+- **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.
