@@ -18,6 +18,13 @@ type Config struct {
 	// ProxySecret membuktikan bahwa permintaan datang dari worker Cloudflare
 	// kita, jadi alamat IP pengunjung yang dibawanya boleh dipercaya.
 	ProxySecret string
+
+	CloudinaryCloudName, CloudinaryAPIKey, CloudinaryAPISecret string
+}
+
+// HasCloudinary false berarti fitur foto dimatikan, sedangkan yang lain tetap jalan.
+func (c Config) HasCloudinary() bool {
+	return c.CloudinaryCloudName != "" && c.CloudinaryAPIKey != "" && c.CloudinaryAPISecret != ""
 }
 
 func (c Config) IsProduction() bool { return c.Env == "production" }
@@ -30,6 +37,10 @@ func Load() (Config, error) {
 		DatabaseURL:  os.Getenv("DATABASE_URL"),
 		PublicOrigin: os.Getenv("PUBLIC_ORIGIN"),
 		ProxySecret:  os.Getenv("PROXY_SECRET"),
+
+		CloudinaryCloudName: os.Getenv("CLOUDINARY_CLOUD_NAME"),
+		CloudinaryAPIKey:    os.Getenv("CLOUDINARY_API_KEY"),
+		CloudinaryAPISecret: os.Getenv("CLOUDINARY_API_SECRET"),
 	}
 
 	var errs []error
@@ -43,6 +54,9 @@ func Load() (Config, error) {
 	cfg.Port = port
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL belum diisi"))
+	}
+	if partly := cfg.CloudinaryCloudName + cfg.CloudinaryAPIKey + cfg.CloudinaryAPISecret; !cfg.HasCloudinary() && (partly != "" || cfg.IsProduction()) {
+		errs = append(errs, errors.New("isi CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, dan CLOUDINARY_API_SECRET"))
 	}
 	if cfg.IsProduction() {
 		if u, err := url.Parse(cfg.PublicOrigin); err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" {
