@@ -1,4 +1,4 @@
-// Ilustrasi sementara sampai foto asli properti tersedia di tahap 4.
+// Dipakai di beranda, dan di hunian yang belum punya foto.
 type Props = { className?: string; title?: string }
 
 const a11y = (title?: string) => (title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true as const })

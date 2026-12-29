@@ -4,6 +4,10 @@ import { AccountLayout } from './layouts/AccountLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { adminNav, tenantNav } from './lib/navigation'
 import { AccountPage } from './pages/AccountPage'
+import { PropertiesPage } from './pages/admin/PropertiesPage'
+import { PropertyFormPage } from './pages/admin/PropertyFormPage'
+import { PropertyPage } from './pages/admin/PropertyPage'
+import { UnitFormPage } from './pages/admin/UnitFormPage'
 import { CrashPage, NotFoundPage } from './pages/ErrorPages'
 import { FaqPage } from './pages/FaqPage'
 import { HomePage } from './pages/HomePage'
@@ -37,7 +41,12 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'akun', element: <AccountPage /> },
           { index: true, element: <UpcomingPage title="Ringkasan" stage={7} /> },
-          { path: 'properti', element: <UpcomingPage title="Properti" stage={4} /> },
+          { path: 'properti', element: <PropertiesPage /> },
+          { path: 'properti/baru', element: <PropertyFormPage /> },
+          { path: 'properti/:propertyId', element: <PropertyPage /> },
+          { path: 'properti/:propertyId/ubah', element: <PropertyFormPage /> },
+          { path: 'properti/:propertyId/unit/baru', element: <UnitFormPage /> },
+          { path: 'properti/:propertyId/unit/:unitId', element: <UnitFormPage /> },
           { path: 'permintaan', element: <UpcomingPage title="Permintaan" stage={5} /> },
           { path: 'penyewa', element: <UpcomingPage title="Penyewa" stage={5} /> },
           { path: 'tagihan', element: <UpcomingPage title="Tagihan" stage={6} /> },

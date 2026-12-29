@@ -1,0 +1,89 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from './api'
+import type { Facility, OccupantPolicy, PropertyType, UnitStatus } from './catalog'
+
+export type Photo = { id: number; url: string }
+
+export type PropertySummary = {
+  id: number
+  name: string
+  type: PropertyType
+  city: string
+  is_published: boolean
+  unit_count: number
+  occupied_count: number
+  cover_url: string | null
+}
+
+export type PropertyInput = {
+  type: PropertyType
+  name: string
+  description: string
+  occupant_policy: OccupantPolicy
+  address: string
+  city: string
+  latitude: number | null
+  longitude: number | null
+  rules: string[]
+  is_published: boolean
+}
+
+export type UnitInput = {
+  name: string
+  description: string
+  monthly_price: number
+  size_m2: number | null
+  under_maintenance: boolean
+  facilities: string[]
+}
+
+export type AdminUnit = Omit<UnitInput, 'facilities'> & { id: number; slug: string; status: UnitStatus; facilities: Facility[]; photos: Photo[] }
+export type AdminProperty = PropertyInput & { id: number; slug: string; photos: Photo[]; units: AdminUnit[] }
+
+/** Sebutan yang dipakai pemilik: kos punya kamar, kontrakan punya rumah. */
+export const unitWord = (type: PropertyType) => (type === 'kos' ? 'kamar' : 'rumah')
+
+/** "Kamar 2" sebelum "Kamar 10". */
+export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'id', { numeric: true })
+
+export const useProperties = () =>
+  useQuery({ queryKey: ['admin', 'properties'], queryFn: ({ signal }) => api<PropertySummary[]>('/admin/properties', { signal }) })
+
+export const useProperty = (id: string) =>
+  useQuery({
+    queryKey: ['admin', 'property', id],
+    queryFn: ({ signal }) => api<AdminProperty>(`/admin/properties/${encodeURIComponent(id)}`, { signal }),
+  })
+
+/** Setelah data berubah, halaman pemilik dan katalog publik sama-sama dimuat ulang. */
+function useChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      for (const key of ['admin', 'units', 'unit']) void client.invalidateQueries({ queryKey: [key] })
+    },
+  })
+}
+
+type Saved = { id: number }
+
+export const useSaveProperty = (id?: string) =>
+  useChange((body: PropertyInput) => api<Saved>(id ? `/admin/properties/${id}` : '/admin/properties', { method: id ? 'PUT' : 'POST', body }))
+
+export const useSaveUnit = (propertyId: string, unitId?: string) =>
+  useChange((body: UnitInput) =>
+    api<Saved>(unitId ? `/admin/units/${unitId}` : `/admin/properties/${propertyId}/units`, { method: unitId ? 'PUT' : 'POST', body }),
+  )
+
+/** `path` misalnya `/admin/units/3`. */
+export const useRemove = () => useChange((path: string) => api<void>(path, { method: 'DELETE' }))
+
+export const useSetCover = () => useChange((photoId: number) => api<void>(`/admin/photos/${photoId}/cover`, { method: 'POST' }))
+
+export const useUploadPhoto = (path: string) =>
+  useChange((file: Blob) => {
+    const body = new FormData()
+    body.set('photo', file)
+    return api<Photo>(path, { method: 'POST', body })
+  })
