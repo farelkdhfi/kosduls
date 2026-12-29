@@ -53,7 +53,7 @@ func (s *Server) summary(c *gin.Context) {
 	respondData(c, http.StatusOK, gin.H{
 		"units": sum.Units, "occupied": sum.Occupied, "maintenance": sum.Maintenance,
 		"overdue_count": sum.OverdueCount, "overdue_amount": sum.OverdueAmount,
-		"pending_payments": sum.PendingPayments, "new_inquiries": sum.NewInquiries,
+		"pending_payments": sum.PendingPayments, "new_inquiries": sum.NewInquiries, "new_complaints": sum.NewComplaints,
 		"months": monthsJSON(months),
 	})
 }

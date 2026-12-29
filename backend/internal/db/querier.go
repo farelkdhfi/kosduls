@@ -20,10 +20,13 @@ type Querier interface {
 	CancelInvoicesAfterLease(ctx context.Context, id int64) error
 	ClearLoginAttempts(ctx context.Context, arg ClearLoginAttemptsParams) error
 	CountLoginAttempts(ctx context.Context, arg CountLoginAttemptsParams) (CountLoginAttemptsRow, error)
+	CountOpenComplaints(ctx context.Context, tenantID int64) (int64, error)
 	// Tidak ada baris berarti propertinya tidak ada.
 	CountPropertyPhotos(ctx context.Context, id int64) (int64, error)
 	CountRecentInquiries(ctx context.Context, senderIp *netip.Addr) (int64, error)
 	CountUnitPhotos(ctx context.Context, id int64) (int64, error)
+	// Tidak ada baris yang kembali kalau sewanya bukan milik penyewa ini atau sudah berakhir.
+	CreateComplaint(ctx context.Context, arg CreateComplaintParams) (int64, error)
 	CreateExpense(ctx context.Context, arg CreateExpenseParams) (int64, error)
 	CreateInquiry(ctx context.Context, arg CreateInquiryParams) error
 	// Tidak ada baris yang kembali kalau akunnya bukan penyewa aktif, atau
@@ -54,6 +57,7 @@ type Querier interface {
 	// tempo tanggal 5 membayar dua bulan penuh dalam seminggu.
 	GenerateInvoices(ctx context.Context, today pgtype.Date) error
 	GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog, error)
+	GetComplaintPhoto(ctx context.Context, id int64) (GetComplaintPhotoRow, error)
 	GetInvoice(ctx context.Context, id int64) (InvoiceOverview, error)
 	GetLease(ctx context.Context, id int64) (Lease, error)
 	GetPayment(ctx context.Context, id int64) (GetPaymentRow, error)
@@ -71,6 +75,7 @@ type Querier interface {
 	ListAvailableUnits(ctx context.Context) ([]ListAvailableUnitsRow, error)
 	// Filter yang kosong (NULL) dilewati. total dihitung sebelum LIMIT.
 	ListCatalog(ctx context.Context, arg ListCatalogParams) ([]ListCatalogRow, error)
+	ListComplaints(ctx context.Context, arg ListComplaintsParams) ([]ListComplaintsRow, error)
 	ListExpenses(ctx context.Context, arg ListExpensesParams) ([]ListExpensesRow, error)
 	ListFacilities(ctx context.Context) ([]Facility, error)
 	// Foto unit tampil lebih dulu, lalu foto area bersama milik propertinya.
@@ -81,6 +86,8 @@ type Querier interface {
 	// Semua foto properti beserta foto unit-unitnya.
 	ListPropertyPhotos(ctx context.Context, propertyID int64) ([]ListPropertyPhotosRow, error)
 	ListPropertyUnits(ctx context.Context, propertyID int64) ([]ListPropertyUnitsRow, error)
+	ListTenantActiveLeases(ctx context.Context, tenantID int64) ([]ListTenantActiveLeasesRow, error)
+	ListTenantComplaints(ctx context.Context, tenantID int64) ([]ListTenantComplaintsRow, error)
 	ListTenantInvoices(ctx context.Context, tenantID int64) ([]InvoiceOverview, error)
 	ListTenantLeases(ctx context.Context, tenantID int64) ([]ListTenantLeasesRow, error)
 	ListTenantPayments(ctx context.Context, tenantID int64) ([]ListTenantPaymentsRow, error)
@@ -103,6 +110,7 @@ type Querier interface {
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
 	// Tidak ada baris yang kembali kalau tagihannya bukan milik penyewa ini.
 	SubmitPayment(ctx context.Context, arg SubmitPaymentParams) (int64, error)
+	UpdateComplaint(ctx context.Context, arg UpdateComplaintParams) (UpdateComplaintRow, error)
 	UpdateExpense(ctx context.Context, arg UpdateExpenseParams) (int64, error)
 	UpdateInquiry(ctx context.Context, arg UpdateInquiryParams) (string, error)
 	// Tagihan yang sudah punya bukti atau sudah lunas tidak bisa diubah lagi.

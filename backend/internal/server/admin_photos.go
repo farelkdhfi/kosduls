@@ -109,14 +109,18 @@ func (s *Server) uploadFailed(c *gin.Context, field string, err error) bool {
 	return true
 }
 
-// readImage membaca file dari satu kolom formulir. Jenisnya ditentukan dari isi file,
-// karena nama dan Content-Type bisa diisi sembarangan oleh pengirim.
-func (s *Server) readImage(c *gin.Context, field string) ([]byte, bool) {
-	// Unggahan lewat sinyal HP bisa lebih lama dari batas waktu server biasa.
+// allowSlowUpload memperpanjang batas waktu, karena unggahan lewat sinyal HP bisa
+// lebih lama dari batas server biasa.
+func allowSlowUpload(c *gin.Context) {
 	rc := http.NewResponseController(c.Writer)
 	_ = rc.SetReadDeadline(time.Now().Add(uploadDeadline))
 	_ = rc.SetWriteDeadline(time.Now().Add(uploadDeadline + time.Minute))
+}
 
+// readImage membaca file dari satu kolom formulir. Jenisnya ditentukan dari isi file,
+// karena nama dan Content-Type bisa diisi sembarangan oleh pengirim.
+func (s *Server) readImage(c *gin.Context, field string) ([]byte, bool) {
+	allowSlowUpload(c)
 	file, _, err := c.Request.FormFile(field)
 	if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
 		respondError(c, http.StatusRequestEntityTooLarge, "body_too_large", "Ukuran foto paling besar 10 MB.")

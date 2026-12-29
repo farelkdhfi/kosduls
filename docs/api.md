@@ -201,10 +201,15 @@ Semuanya untuk pemilik. Pemasukan dihitung di bulan uangnya diterima, bukan bula
 | `GET /admin/reports/export` | Parameter sama. File Excel berisi ringkasan dan rincian transaksi |
 | `GET /admin/activity` | Siapa mengubah apa. 20 per halaman |
 
-## Tahap 8: penyewa
+## Tahap 8: penyewa dan keluhan (sudah ada)
 
 | Endpoint | Keterangan |
 |---|---|
-| `GET /tenant/lease` | Sewa yang sedang berjalan |
-| `GET, POST /tenant/complaints` | Keluhan sendiri |
-| `GET /admin/complaints`, `PATCH /admin/complaints/{id}` | Pemilik mengubah status |
+| `GET /tenant/leases` | Sewa sendiri yang sedang berjalan, beserta alamat dan peraturannya. Bisa lebih dari satu |
+| `GET /tenant/complaints` | 100 keluhan terakhir milik sendiri |
+| `POST /tenant/complaints` | `multipart/form-data`: `lease_id`, `title`, `description`, dan `photo` yang boleh kosong. 201, `{"id"}`. 409 `too_many_open` kalau sudah ada 10 yang belum selesai |
+| `GET /admin/complaints` | Pemilik. Filter `status`, `page`. 20 per halaman |
+| `PATCH /admin/complaints/{id}` | Pemilik. `{"status", "owner_note"}`. Status: `baru`, `dikerjakan`, `selesai` |
+| `GET /complaints/{id}/photo` | Gambar JPG. Untuk pemilik, dan penyewa yang mengirimnya |
+
+`/admin/summary` bertambah `new_complaints`.

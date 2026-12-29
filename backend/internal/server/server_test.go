@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -75,5 +76,24 @@ func TestRoutes(t *testing.T) {
 				t.Fatal("X-Request-ID kosong")
 			}
 		})
+	}
+}
+
+func TestCancelledRequestIsNotAnError(t *testing.T) {
+	var log strings.Builder
+	q := fakeQueries{facilities: func() ([]db.Facility, error) { return nil, context.Canceled }}
+	srv := New(config.Config{}, slog.New(slog.NewTextHandler(&log, nil)), fakePinger{}, q, nil).Handler()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	srv.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, "GET", "/api/v1/facilities", nil))
+	if strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), "status=499") {
+		t.Errorf("permintaan yang dibatalkan browser: %s", log.String())
+	}
+
+	log.Reset()
+	srv.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/v1/facilities", nil))
+	if !strings.Contains(log.String(), "level=ERROR") {
+		t.Errorf("error asli harus tetap tercatat: %s", log.String())
 	}
 }

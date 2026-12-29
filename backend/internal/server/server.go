@@ -102,16 +102,22 @@ func (s *Server) Handler() http.Handler {
 	admin.GET("/reports", s.report)
 	admin.GET("/reports/export", s.exportReport)
 	admin.GET("/activity", s.listActivity)
+	admin.GET("/complaints", s.listComplaints)
+	admin.PATCH("/complaints/:id", s.updateComplaint)
 
 	tenant := v1.Group("/tenant", s.requireRole(db.UserRoleTenant))
 	tenant.GET("/invoices", s.listTenantInvoices)
 	tenant.GET("/payment-info", s.paymentInfo)
+	tenant.GET("/leases", s.listTenantLeases)
+	tenant.GET("/complaints", s.listTenantComplaints)
 	r.POST(proofUploadPath, s.requireRole(db.UserRoleTenant), s.submitPayment)
+	r.POST(complaintUploadPath, s.requireRole(db.UserRoleTenant), s.createComplaint)
 
-	// Dipakai pemilik dan penyewa. Kepemilikannya diperiksa di findOwnPayment.
-	payments := v1.Group("/payments", s.requireRole(db.UserRoleOwner, db.UserRoleTenant))
-	payments.GET("/:id/proof", s.paymentProof)
-	payments.GET("/:id/receipt", s.paymentReceipt)
+	// Dipakai pemilik dan penyewa. Kepemilikannya diperiksa di tiap handler.
+	both := s.requireRole(db.UserRoleOwner, db.UserRoleTenant)
+	v1.GET("/payments/:id/proof", both, s.paymentProof)
+	v1.GET("/payments/:id/receipt", both, s.paymentReceipt)
+	v1.GET("/complaints/:id/photo", both, s.complaintPhoto)
 	return r
 }
 
@@ -145,6 +151,9 @@ func (s *Server) listFacilities(c *gin.Context) {
 // internalError mencatat penyebab aslinya di log, tapi pengunjung hanya
 // menerima pesan umum.
 func (s *Server) internalError(c *gin.Context, action string, err error) {
+	if clientLeft(c) {
+		return
+	}
 	s.log.Error(action, "request_id", c.GetString("request_id"), "error", err)
 	respondError(c, http.StatusInternalServerError, "internal_error", "Terjadi kesalahan di server. Coba lagi sebentar.")
 }
