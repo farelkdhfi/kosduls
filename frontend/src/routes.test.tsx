@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { adminNav, publicNav, tenantNav } from './lib/navigation'
-import { createQueryClient } from './lib/queryClient'
+import type { Role } from './lib/auth'
+import { createQueryClient, meKey } from './lib/queryClient'
 import { routes } from './routes'
 
 beforeAll(() => {
@@ -13,18 +14,24 @@ beforeAll(() => {
 })
 afterEach(cleanup)
 
-const open = (path: string) => {
+const open = (path: string, role?: Role) => {
+  const client = createQueryClient()
+  if (role) client.setQueryData(meKey, { id: 1, name: 'Tes', email: 'tes@contoh.id', role, must_change_password: false })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
   return router
 }
 
-it.each([...publicNav, ...adminNav, ...tenantNav].map((item) => item.to))('menu %s mengarah ke halaman yang ada', (path) => {
-  open(path)
+it.each<[string, Role | undefined]>([
+  ...publicNav.map((item): [string, undefined] => [item.to, undefined]),
+  ...adminNav.map((item): [string, Role] => [item.to, 'owner']),
+  ...tenantNav.map((item): [string, Role] => [item.to, 'tenant']),
+])('menu %s mengarah ke halaman yang ada', (path, role) => {
+  open(path, role)
   expect(screen.getByRole('heading', { level: 1 }).textContent).not.toBe('Halaman tidak ditemukan')
 })
 
