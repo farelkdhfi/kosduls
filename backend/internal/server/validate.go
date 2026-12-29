@@ -26,7 +26,7 @@ func (f checker) text(field, value string, required bool, longest int) string {
 		f[field] = "Wajib diisi."
 	case utf8.RuneCountInString(value) > longest:
 		f[field] = fmt.Sprintf("Paling panjang %d huruf.", longest)
-	case strings.ContainsRune(value, 0):
+	case strings.ContainsRune(value, 0) || !utf8.ValidString(value):
 		f[field] = "Ada karakter yang tidak bisa disimpan."
 	}
 	return value

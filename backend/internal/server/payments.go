@@ -124,7 +124,7 @@ func (s *Server) submitPayment(c *gin.Context) {
 	}
 	paymentID, err := s.queries.SubmitPayment(ctx, db.SubmitPaymentParams{InvoiceID: id, TenantID: tenant.ID, PaidOn: paidOn, ProofPublicID: proofID})
 	if err != nil {
-		s.removeProof(c, proofID)
+		s.removePrivateFile(c, proofID)
 		if violates(err, "payments_one_open_per_invoice") || errors.Is(err, pgx.ErrNoRows) {
 			s.explainInvoice(c, id)
 			return
@@ -136,11 +136,11 @@ func (s *Server) submitPayment(c *gin.Context) {
 	respondData(c, http.StatusCreated, gin.H{"id": paymentID})
 }
 
-func (s *Server) removeProof(c *gin.Context, publicID string) {
+func (s *Server) removePrivateFile(c *gin.Context, publicID string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 15*time.Second)
 	defer cancel()
 	if err := s.photos.DeletePrivate(ctx, publicID); err != nil {
-		s.log.Warn("file bukti tertinggal", "public_id", publicID, "error", err)
+		s.log.Warn("file privat tertinggal", "public_id", publicID, "error", err)
 	}
 }
 
@@ -276,10 +276,19 @@ func (s *Server) paymentProof(c *gin.Context) {
 		respondError(c, http.StatusNotFound, "proof_not_found", "Pembayaran ini tidak punya foto bukti.")
 		return
 	}
-	image, err := s.photos.FetchPrivate(c.Request.Context(), p.ProofPublicID.String)
+	s.sendPrivateImage(c, p.ProofPublicID.String)
+}
+
+// sendPrivateImage meneruskan gambar privat ke browser. Pastikan yang meminta
+// memang berhak sebelum memanggilnya.
+func (s *Server) sendPrivateImage(c *gin.Context, publicID string) {
+	image, err := s.photos.FetchPrivate(c.Request.Context(), publicID)
 	if err != nil {
-		s.log.Error("ambil bukti bayar", "request_id", c.GetString("request_id"), "error", err)
-		respondError(c, http.StatusBadGateway, "proof_unavailable", "Foto bukti belum bisa dibuka. Coba lagi sebentar.")
+		if clientLeft(c) {
+			return
+		}
+		s.log.Error("ambil gambar privat", "request_id", c.GetString("request_id"), "error", err)
+		respondError(c, http.StatusBadGateway, "image_unavailable", "Foto belum bisa dibuka. Coba lagi sebentar.")
 		return
 	}
 	c.Header("Content-Disposition", "inline")
