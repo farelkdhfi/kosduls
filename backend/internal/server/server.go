@@ -51,6 +51,8 @@ func (s *Server) Handler() http.Handler {
 	v1.GET("/facilities", s.listFacilities)
 	v1.GET("/units", s.listUnits)
 	v1.GET("/units/:slug", s.getUnit)
+	v1.GET("/site", s.getSite)
+	v1.POST("/inquiries", s.createInquiry)
 
 	v1.POST("/auth/login", s.login)
 	v1.POST("/auth/logout", s.logout)
@@ -71,6 +73,19 @@ func (s *Server) Handler() http.Handler {
 	admin.POST("/units/:id/photos", s.uploadUnitPhoto)
 	admin.POST("/photos/:id/cover", s.setCoverPhoto)
 	admin.DELETE("/photos/:id", s.deletePhoto)
+	admin.GET("/settings", s.getSettings)
+	admin.PUT("/settings", s.updateSettings)
+	admin.GET("/inquiries", s.listInquiries)
+	admin.PATCH("/inquiries/:id", s.updateInquiry)
+	admin.GET("/available-units", s.listAvailableUnits)
+	admin.GET("/tenants", s.listTenants)
+	admin.POST("/tenants", s.createTenant)
+	admin.GET("/tenants/:id", s.getTenant)
+	admin.PUT("/tenants/:id", s.updateTenant)
+	admin.POST("/tenants/:id/reset-password", s.resetTenantPassword)
+	admin.POST("/leases", s.createLease)
+	admin.PUT("/leases/:id", s.updateLease)
+	admin.POST("/leases/:id/end", s.endLease)
 	return r
 }
 

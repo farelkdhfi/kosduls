@@ -71,3 +71,10 @@ func PasswordProblem(password string) string {
 	}
 	return ""
 }
+
+// TemporaryPassword membuat password awal yang gampang disalin, misalnya
+// "k3xd-7qzm-h2wt". Penyewa wajib menggantinya saat pertama masuk.
+func TemporaryPassword() string {
+	t := strings.ToLower(rand.Text())
+	return t[:4] + "-" + t[4:8] + "-" + t[8:12]
+}
