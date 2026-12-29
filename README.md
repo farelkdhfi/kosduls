@@ -19,8 +19,9 @@ Butuh Go (versi di `backend/go.mod`), Node.js 22, dan satu database Neon.
 
 1. Masuk ke folder `backend`, salin `.env.example` menjadi `.env`, lalu isi alamat database dari Neon.
 2. `go run ./cmd/migrate up`
-3. `go run ./cmd/api`
-4. Buka http://localhost:8080/api/v1/health/ready
+3. `go run ./cmd/seed` (sekali saja, untuk mengisi data contoh)
+4. `go run ./cmd/api`
+5. Buka http://localhost:8080/api/v1/health/ready
 
 **Frontend** (di terminal lain)
 
@@ -41,5 +42,6 @@ Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file
 
 - **Satu domain untuk website dan API.** Worker di Cloudflare meneruskan `/api/*` ke Cloud Run. Cookie login jadi lebih sederhana dan tidak perlu CORS.
 - **Status "terisi" dan "lunas" dihitung, tidak disimpan.** Sumbernya sewa aktif dan pembayaran yang diterima, jadi tidak ada dua data yang bisa saling berbeda.
+- **Filter pencarian disimpan di alamat halaman.** Hasil pencarian bisa dibagikan, dan tombol kembali di browser tetap berfungsi.
 - **Aturan penting dijaga database.** Satu unit hanya punya satu sewa aktif, dan satu tagihan hanya punya satu pembayaran yang menunggu atau diterima, walau permintaan datang bersamaan.
 - **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.

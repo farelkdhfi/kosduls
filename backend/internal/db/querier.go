@@ -9,6 +9,9 @@ import (
 )
 
 type Querier interface {
+	GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog, error)
+	// Filter yang kosong (NULL) dilewati. total dihitung sebelum LIMIT.
+	ListCatalog(ctx context.Context, arg ListCatalogParams) ([]ListCatalogRow, error)
 	ListFacilities(ctx context.Context) ([]Facility, error)
 }
 
