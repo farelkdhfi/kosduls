@@ -23,7 +23,9 @@ const tenant: Tenant = { id: 9, name: 'Sari', email: 'sari@contoh.id', phone: '6
 
 beforeEach(() => {
   calls.length = 0
-  settings = { whatsapp: '6281200000000', default_due_day: null, default_deposit: 500000 }
+  settings = {
+    whatsapp: '6281200000000', default_due_day: null, default_deposit: 500000, invoice_lead_days: 7, bank_name: '', bank_account_number: '', bank_account_name: '',
+  }
   handlers = {
     'GET /admin/settings': () => ok(settings),
     'GET /admin/available-units': () => ok([{ id: 3, name: 'Kamar 1', property_name: 'Kos Melati', property_type: 'kos', monthly_price: 850000 }]),
@@ -128,9 +130,15 @@ it('pemilik mengubah pengaturan', async () => {
   await userEvent.type(phone, '0813 0000 0000')
   await userEvent.selectOptions(screen.getByLabelText('Jatuh tempo sewa baru'), '10')
   await userEvent.clear(screen.getByLabelText('Deposit sewa baru (Rp)'))
+  await userEvent.type(screen.getByLabelText('Nama bank'), 'BCA')
+  await userEvent.type(screen.getByLabelText('Nomor rekening'), '1234567890')
+  await userEvent.type(screen.getByLabelText('Atas nama'), 'Rina')
+  await userEvent.selectOptions(screen.getByLabelText('Tagihan muncul'), '3')
   await userEvent.click(screen.getByRole('button', { name: 'Simpan pengaturan' }))
   expect(await screen.findByText('Pengaturan sudah disimpan.')).toBeTruthy()
-  expect(calls[0].body).toEqual({ whatsapp: '0813 0000 0000', default_due_day: 10, default_deposit: 0 })
+  expect(calls[0].body).toEqual({
+    whatsapp: '0813 0000 0000', default_due_day: 10, default_deposit: 0, invoice_lead_days: 3, bank_name: 'BCA', bank_account_number: '1234567890', bank_account_name: 'Rina',
+  })
 })
 
 it('tanggal tidak bergeser karena zona waktu', () => {

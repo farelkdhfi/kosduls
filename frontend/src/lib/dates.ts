@@ -18,3 +18,10 @@ export const formatMoment = (iso: string) => moment.format(new Date(iso))
 
 /** Jatuh tempo mengikuti tanggal masuk, paling akhir tanggal 28 supaya ada di semua bulan. */
 export const dueDayFrom = (date: string) => Math.min(Number(date.slice(8, 10)) || 1, 28)
+
+/** "2027-01" menjadi "Januari 2027". */
+const monthYear = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+export const formatPeriod = (period: string) => monthYear.format(new Date(`${period}-01T00:00:00Z`))
+
+/** Bulan depan, bulan ini, dan 11 bulan ke belakang, bentuk YYYY-MM. */
+export const recentPeriods = (from = today()) => Array.from({ length: 13 }, (_, i) => addMonths(`${from.slice(0, 7)}-01`, 1 - i).slice(0, 7))

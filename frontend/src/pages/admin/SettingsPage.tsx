@@ -26,7 +26,16 @@ function SettingsForm({ settings }: { settings: Settings }) {
         onSubmit={(e) => {
           e.preventDefault()
           const form = new FormData(e.currentTarget)
-          save.mutate({ whatsapp: String(form.get('whatsapp')).trim(), default_due_day: dueDay, default_deposit: readNumber(form.get('default_deposit')) ?? 0 })
+          const text = (key: string) => String(form.get(key)).trim()
+          save.mutate({
+            whatsapp: text('whatsapp'),
+            default_due_day: dueDay,
+            default_deposit: readNumber(form.get('default_deposit')) ?? 0,
+            invoice_lead_days: Number(form.get('invoice_lead_days')),
+            bank_name: text('bank_name'),
+            bank_account_number: text('bank_account_number'),
+            bank_account_name: text('bank_account_name'),
+          })
         }}
       >
         <Card>
@@ -61,6 +70,37 @@ function SettingsForm({ settings }: { settings: Settings }) {
               hint="Isi 0 kalau tanpa deposit. Masih bisa diubah untuk tiap penyewa."
               error={errors.default_deposit}
             />
+            <SelectField label="Tagihan muncul" name="invoice_lead_days" defaultValue={settings.invoice_lead_days} error={errors.invoice_lead_days}>
+              {[0, 1, 3, 5, 7, 10, 14, 21, 28].map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? 'Tepat di hari jatuh tempo' : `${n} hari sebelum jatuh tempo`}
+                </option>
+              ))}
+            </SelectField>
+            <fieldset className="grid gap-6 border-t border-line pt-7">
+              <legend className="sr-only">Rekening untuk transfer</legend>
+              <div>
+                <h2 className="text-lg font-semibold">Rekening untuk transfer</h2>
+                <p className="mt-1 text-sm text-muted">Hanya terlihat oleh penyewa yang sudah masuk. Periksa lagi angkanya sebelum menyimpan.</p>
+              </div>
+              <TextField label="Nama bank" name="bank_name" defaultValue={settings.bank_name} maxLength={60} autoComplete="off" error={errors.bank_name} />
+              <TextField
+                label="Nomor rekening"
+                name="bank_account_number"
+                inputMode="numeric"
+                defaultValue={settings.bank_account_number}
+                autoComplete="off"
+                error={errors.bank_account_number}
+              />
+              <TextField
+                label="Atas nama"
+                name="bank_account_name"
+                defaultValue={settings.bank_account_name}
+                maxLength={100}
+                autoComplete="off"
+                error={errors.bank_account_name}
+              />
+            </fieldset>
             {save.isSuccess && <SavedNote>Pengaturan sudah disimpan.</SavedNote>}
             <FormError error={save.error} />
             <SubmitButton pending={save.isPending}>Simpan pengaturan</SubmitButton>
