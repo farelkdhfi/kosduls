@@ -404,6 +404,7 @@ type Inquiry struct {
 	OwnerNote     string             `json:"owner_note"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	SenderIp      *netip.Addr        `json:"sender_ip"`
 }
 
 type Invoice struct {
@@ -483,6 +484,14 @@ type Session struct {
 	UserID    int64              `json:"user_id"`
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type Setting struct {
+	ID             bool               `json:"id"`
+	Whatsapp       string             `json:"whatsapp"`
+	DefaultDueDay  pgtype.Int2        `json:"default_due_day"`
+	DefaultDeposit int64              `json:"default_deposit"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Unit struct {
