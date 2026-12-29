@@ -46,6 +46,8 @@ func (s *Server) Handler() http.Handler {
 	v1.GET("/health", s.health)
 	v1.GET("/health/ready", s.ready)
 	v1.GET("/facilities", s.listFacilities)
+	v1.GET("/units", s.listUnits)
+	v1.GET("/units/:slug", s.getUnit)
 	return r
 }
 
@@ -70,9 +72,15 @@ func (s *Server) ready(c *gin.Context) {
 func (s *Server) listFacilities(c *gin.Context) {
 	items, err := s.queries.ListFacilities(c.Request.Context())
 	if err != nil {
-		s.log.Error("ambil fasilitas", "request_id", c.GetString("request_id"), "error", err)
-		respondError(c, http.StatusInternalServerError, "internal_error", "Terjadi kesalahan di server. Coba lagi sebentar.")
+		s.internalError(c, "ambil fasilitas", err)
 		return
 	}
 	respondData(c, http.StatusOK, items)
+}
+
+// internalError mencatat penyebab aslinya di log, tapi pengunjung hanya
+// menerima pesan umum.
+func (s *Server) internalError(c *gin.Context, action string, err error) {
+	s.log.Error(action, "request_id", c.GetString("request_id"), "error", err)
+	respondError(c, http.StatusInternalServerError, "internal_error", "Terjadi kesalahan di server. Coba lagi sebentar.")
 }
