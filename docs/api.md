@@ -63,7 +63,7 @@ Satu unit di daftar:
 
 Detail menambahkan `description`, `photos: [{"url", "alt_text"}]`, serta `address`, `description`, dan `rules` di dalam `property`. `size_m2`, `latitude`, dan `longitude` bisa `null`.
 
-`facilities` berarti unit harus punya semua fasilitas yang disebut. `cover_url` dan `photos` baru terisi di tahap 4, saat unggah foto dibuat.
+`facilities` berarti unit harus punya semua fasilitas yang disebut. `cover_url` bisa `null`. Kalau unit belum punya foto, dipakai foto propertinya.
 
 ## Tahap 3: login (sudah ada)
 
@@ -85,16 +85,44 @@ Kode error yang perlu dibedakan frontend:
 | 403 | `cross_site_request` | Permintaan dikirim dari website lain |
 | 429 | `too_many_attempts` | Terlalu banyak percobaan, tunggu 15 menit |
 
-## Tahap 4: properti (pemilik)
+## Tahap 4: properti dan foto (sudah ada)
+
+Semua endpoint `/admin` hanya untuk akun `owner`.
 
 | Endpoint | Keterangan |
 |---|---|
-| `GET, POST /admin/properties` | Daftar, tambah |
-| `GET, PUT, DELETE /admin/properties/{id}` | 409 kalau masih punya unit |
-| `POST /admin/properties/{id}/units` | Tambah unit |
-| `PUT, DELETE /admin/units/{id}` | 409 kalau punya riwayat sewa |
-| `POST /admin/properties/{id}/photos`, `POST /admin/units/{id}/photos` | Unggah foto |
-| `DELETE /admin/photos/{id}` | Hapus foto |
+| `GET /admin/properties` | Ringkasan: jumlah unit, jumlah terisi, foto sampul |
+| `POST /admin/properties` | 201, `{"id"}` |
+| `GET /admin/properties/{id}` | Data lengkap beserta `units` dan `photos` |
+| `PUT /admin/properties/{id}` | Mengganti semua isian. `slug` tidak berubah |
+| `DELETE /admin/properties/{id}` | 204. 409 `property_in_use` kalau masih punya unit |
+| `POST /admin/properties/{id}/units` | 201, `{"id"}` |
+| `PUT /admin/units/{id}` | Mengganti semua isian |
+| `DELETE /admin/units/{id}` | 204. 409 `unit_in_use` kalau punya riwayat sewa atau permintaan |
+| `POST /admin/properties/{id}/photos`, `POST /admin/units/{id}/photos` | `multipart/form-data`, kolom `photo`. JPG, PNG, atau WebP, paling besar 10 MB. Paling banyak 10 foto. 201, `{"id", "url"}` |
+| `POST /admin/photos/{id}/cover` | 204. Menjadikan foto sampul |
+| `DELETE /admin/photos/{id}` | 204 |
+
+Isian properti:
+
+```json
+{
+  "type": "kos", "name": "Kos Melati", "description": "", "occupant_policy": "putri",
+  "address": "Jl. Melati 1", "city": "Tasikmalaya", "latitude": -7.33, "longitude": 108.22,
+  "rules": ["Tamu lapor pemilik"], "is_published": true
+}
+```
+
+Isian unit:
+
+```json
+{
+  "name": "Kamar 1", "description": "", "monthly_price": 900000, "size_m2": 12,
+  "under_maintenance": false, "facilities": ["ac", "wifi"]
+}
+```
+
+`latitude` dan `longitude` boleh `null`, asal dua-duanya. Kesalahannya dilaporkan di `fields.location`. `size_m2` boleh `null`.
 
 ## Tahap 5: permintaan dan penyewa
 

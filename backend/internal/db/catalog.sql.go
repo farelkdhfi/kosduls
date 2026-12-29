@@ -12,7 +12,7 @@ import (
 )
 
 const getCatalogUnit = `-- name: GetCatalogUnit :one
-SELECT id, slug, name, description, monthly_price, size_m2, created_at, status, facility_slugs, facility_names, property_id, property_slug, property_name, property_type, property_description, occupant_policy, address, city, latitude, longitude, rules, is_published FROM unit_catalog
+SELECT id, slug, name, description, monthly_price, size_m2, created_at, status, facility_slugs, facility_names, property_id, property_slug, property_name, property_type, property_description, occupant_policy, address, city, latitude, longitude, rules, is_published, under_maintenance, cover_public_id FROM unit_catalog
 WHERE slug = $1 AND is_published
 `
 
@@ -42,6 +42,8 @@ func (q *Queries) GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog,
 		&i.Longitude,
 		&i.Rules,
 		&i.IsPublished,
+		&i.UnderMaintenance,
+		&i.CoverPublicID,
 	)
 	return i, err
 }
@@ -50,6 +52,7 @@ const listCatalog = `-- name: ListCatalog :many
 SELECT
     slug, name, monthly_price, size_m2, status, facility_slugs, facility_names,
     property_slug, property_name, property_type, occupant_policy, city, latitude, longitude,
+    cover_public_id,
     count(*) OVER () AS total
 FROM unit_catalog
 WHERE is_published
@@ -97,6 +100,7 @@ type ListCatalogRow struct {
 	City           string         `json:"city"`
 	Latitude       pgtype.Float8  `json:"latitude"`
 	Longitude      pgtype.Float8  `json:"longitude"`
+	CoverPublicID  string         `json:"cover_public_id"`
 	Total          int64          `json:"total"`
 }
 
@@ -136,11 +140,44 @@ func (q *Queries) ListCatalog(ctx context.Context, arg ListCatalogParams) ([]Lis
 			&i.City,
 			&i.Latitude,
 			&i.Longitude,
+			&i.CoverPublicID,
 			&i.Total,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGallery = `-- name: ListGallery :many
+SELECT public_id FROM photos
+WHERE unit_id = $1::bigint OR property_id = $2::bigint
+ORDER BY (unit_id IS NULL), sort_order, id
+`
+
+type ListGalleryParams struct {
+	UnitID     int64 `json:"unit_id"`
+	PropertyID int64 `json:"property_id"`
+}
+
+// Foto unit tampil lebih dulu, lalu foto area bersama milik propertinya.
+func (q *Queries) ListGallery(ctx context.Context, arg ListGalleryParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listGallery, arg.UnitID, arg.PropertyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var public_id string
+		if err := rows.Scan(&public_id); err != nil {
+			return nil, err
+		}
+		items = append(items, public_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

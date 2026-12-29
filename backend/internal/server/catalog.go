@@ -51,7 +51,7 @@ type unitJSON struct {
 	MonthlyPrice int64          `json:"monthly_price"`
 	SizeM2       *int32         `json:"size_m2"`
 	Status       string         `json:"status"`
-	CoverURL     *string        `json:"cover_url"` // diisi di tahap 4 saat unggah foto dibuat
+	CoverURL     *string        `json:"cover_url"`
 	Facilities   []facilityJSON `json:"facilities"`
 	Property     propertyJSON   `json:"property"`
 }
@@ -66,7 +66,7 @@ type propertyDetailJSON struct {
 type unitDetailJSON struct {
 	unitJSON
 	Description string             `json:"description"`
-	Photos      []photoJSON        `json:"photos"` // diisi di tahap 4
+	Photos      []photoJSON        `json:"photos"`
 	Property    propertyDetailJSON `json:"property"`
 }
 
@@ -106,7 +106,7 @@ func (s *Server) listUnits(c *gin.Context) {
 	for i, r := range rows {
 		units[i] = unitJSON{
 			Slug: r.Slug, Name: r.Name, MonthlyPrice: r.MonthlyPrice, SizeM2: int4Ptr(r.SizeM2), Status: r.Status,
-			Facilities: facilitiesOf(r.FacilitySlugs, r.FacilityNames),
+			CoverURL: s.cardURL(r.CoverPublicID), Facilities: facilitiesOf(r.FacilitySlugs, r.FacilityNames),
 			Property: propertyJSON{
 				Slug: r.PropertySlug, Name: r.PropertyName, Type: r.PropertyType, OccupantPolicy: r.OccupantPolicy,
 				City: r.City, Latitude: float8Ptr(r.Latitude), Longitude: float8Ptr(r.Longitude),
@@ -130,6 +130,18 @@ func (s *Server) getUnit(c *gin.Context) {
 		return
 	}
 
+	photos := []photoJSON{}
+	if s.photos != nil && u.CoverPublicID != "" {
+		gallery, err := s.queries.ListGallery(c.Request.Context(), db.ListGalleryParams{UnitID: u.ID, PropertyID: u.PropertyID})
+		if err != nil {
+			s.internalError(c, "ambil galeri", err)
+			return
+		}
+		for i, publicID := range gallery {
+			photos = append(photos, photoJSON{URL: s.photos.PhotoURL(publicID), AltText: fmt.Sprintf("%s, %s, foto %d", u.Name, u.PropertyName, i+1)})
+		}
+	}
+
 	property := propertyJSON{
 		Slug: u.PropertySlug, Name: u.PropertyName, Type: u.PropertyType, OccupantPolicy: u.OccupantPolicy,
 		City: u.City, Latitude: float8Ptr(u.Latitude), Longitude: float8Ptr(u.Longitude),
@@ -137,10 +149,10 @@ func (s *Server) getUnit(c *gin.Context) {
 	respondData(c, http.StatusOK, unitDetailJSON{
 		unitJSON: unitJSON{
 			Slug: u.Slug, Name: u.Name, MonthlyPrice: u.MonthlyPrice, SizeM2: int4Ptr(u.SizeM2), Status: u.Status,
-			Facilities: facilitiesOf(u.FacilitySlugs, u.FacilityNames),
+			CoverURL: s.cardURL(u.CoverPublicID), Facilities: facilitiesOf(u.FacilitySlugs, u.FacilityNames),
 		},
 		Description: u.Description,
-		Photos:      []photoJSON{},
+		Photos:      photos,
 		Property: propertyDetailJSON{
 			propertyJSON: property, Description: u.PropertyDescription, Address: u.Address, Rules: u.Rules,
 		},
