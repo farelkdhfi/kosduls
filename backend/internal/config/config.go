@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 )
@@ -12,6 +13,11 @@ type Config struct {
 	Env         string
 	Port        int
 	DatabaseURL string
+	// PublicOrigin adalah alamat website, misalnya https://kosduls.com.
+	PublicOrigin string
+	// ProxySecret membuktikan bahwa permintaan datang dari worker Cloudflare
+	// kita, jadi alamat IP pengunjung yang dibawanya boleh dipercaya.
+	ProxySecret string
 }
 
 func (c Config) IsProduction() bool { return c.Env == "production" }
@@ -20,8 +26,10 @@ func (c Config) IsProduction() bool { return c.Env == "production" }
 // masalahnya ketahuan saat aplikasi menyala, bukan saat dipakai pengunjung.
 func Load() (Config, error) {
 	cfg := Config{
-		Env:         envOr("APP_ENV", "development"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
+		Env:          envOr("APP_ENV", "development"),
+		DatabaseURL:  os.Getenv("DATABASE_URL"),
+		PublicOrigin: os.Getenv("PUBLIC_ORIGIN"),
+		ProxySecret:  os.Getenv("PROXY_SECRET"),
 	}
 
 	var errs []error
@@ -35,6 +43,14 @@ func Load() (Config, error) {
 	cfg.Port = port
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL belum diisi"))
+	}
+	if cfg.IsProduction() {
+		if u, err := url.Parse(cfg.PublicOrigin); err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" {
+			errs = append(errs, errors.New("PUBLIC_ORIGIN harus alamat website seperti https://kosduls.com, tanpa garis miring di akhir"))
+		}
+		if len(cfg.ProxySecret) < 32 {
+			errs = append(errs, errors.New("PROXY_SECRET minimal 32 karakter"))
+		}
 	}
 	return cfg, errors.Join(errs...)
 }

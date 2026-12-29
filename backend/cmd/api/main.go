@@ -51,7 +51,7 @@ func run(log *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           server.New(log, pool, db.New(pool)).Handler(),
+		Handler:           server.New(cfg, log, pool, db.New(pool)).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

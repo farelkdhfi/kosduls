@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
+	"kosduls/backend/internal/config"
 	"kosduls/backend/internal/db"
 )
 
@@ -84,7 +85,7 @@ func serve(t *testing.T, q db.Querier, path string) (int, map[string]any) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	rec := httptest.NewRecorder()
-	New(slog.New(slog.DiscardHandler), fakePinger{}, q).Handler().
+	New(config.Config{}, slog.New(slog.DiscardHandler), fakePinger{}, q).Handler().
 		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
 	var body map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
