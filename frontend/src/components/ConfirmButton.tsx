@@ -47,7 +47,7 @@ export function ConfirmButton({ label, title, text, action, pending, error, onCo
             onClick={onConfirm}
             className="min-h-11 rounded-control bg-danger px-5 text-sm font-semibold text-white disabled:opacity-60"
           >
-            {pending ? 'Menghapus...' : action}
+            {pending ? 'Tunggu sebentar...' : action}
           </button>
         </div>
       </dialog>
