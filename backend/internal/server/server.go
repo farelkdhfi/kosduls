@@ -86,6 +86,24 @@ func (s *Server) Handler() http.Handler {
 	admin.POST("/leases", s.createLease)
 	admin.PUT("/leases/:id", s.updateLease)
 	admin.POST("/leases/:id/end", s.endLease)
+	admin.GET("/invoices", s.listInvoices)
+	admin.PUT("/invoices/:id", s.updateInvoice)
+	admin.POST("/invoices/:id/cancel", s.setInvoiceCancelled(true))
+	admin.POST("/invoices/:id/restore", s.setInvoiceCancelled(false))
+	admin.POST("/invoices/:id/cash-payments", s.recordCashPayment)
+	admin.GET("/payments", s.listPayments)
+	admin.POST("/payments/:id/accept", s.acceptPayment)
+	admin.POST("/payments/:id/reject", s.rejectPayment)
+
+	tenant := v1.Group("/tenant", s.requireRole(db.UserRoleTenant))
+	tenant.GET("/invoices", s.listTenantInvoices)
+	tenant.GET("/payment-info", s.paymentInfo)
+	r.POST(proofUploadPath, s.requireRole(db.UserRoleTenant), s.submitPayment)
+
+	// Dipakai pemilik dan penyewa. Kepemilikannya diperiksa di findOwnPayment.
+	payments := v1.Group("/payments", s.requireRole(db.UserRoleOwner, db.UserRoleTenant))
+	payments.GET("/:id/proof", s.paymentProof)
+	payments.GET("/:id/receipt", s.paymentReceipt)
 	return r
 }
 

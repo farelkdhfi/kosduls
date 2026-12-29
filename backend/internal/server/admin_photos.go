@@ -28,6 +28,11 @@ type PhotoStore interface {
 	Delete(ctx context.Context, publicID string) error
 	CardURL(publicID string) string
 	PhotoURL(publicID string) string
+
+	// Untuk bukti bayar, yang tidak boleh punya alamat publik.
+	UploadPrivate(ctx context.Context, image []byte) (publicID string, err error)
+	FetchPrivate(ctx context.Context, publicID string) ([]byte, error)
+	DeletePrivate(ctx context.Context, publicID string) error
 }
 
 func (s *Server) uploadPropertyPhoto(c *gin.Context) {
@@ -68,19 +73,12 @@ func (s *Server) uploadPhoto(c *gin.Context, entity string, count func(context.C
 		return
 	}
 
-	image, ok := s.readImage(c)
+	image, ok := s.readImage(c, "photo")
 	if !ok {
 		return
 	}
 	publicID, err := s.photos.Upload(ctx, image)
-	if errors.Is(err, media.ErrBadImage) {
-		s.log.Warn("gambar ditolak", "request_id", c.GetString("request_id"), "error", err)
-		respondInvalid(c, map[string]string{"photo": "Gambar ini tidak bisa dibaca. Coba foto lain."})
-		return
-	}
-	if err != nil {
-		s.log.Error("unggah foto", "request_id", c.GetString("request_id"), "error", err)
-		respondError(c, http.StatusBadGateway, "upload_failed", "Foto belum berhasil disimpan. Coba lagi sebentar.")
+	if s.uploadFailed(c, "photo", err) {
 		return
 	}
 
@@ -97,21 +95,35 @@ func (s *Server) uploadPhoto(c *gin.Context, entity string, count func(context.C
 	respondData(c, http.StatusCreated, adminPhotoJSON{ID: photoID, URL: s.photos.PhotoURL(publicID)})
 }
 
-// readImage membaca file dari kolom "photo". Jenisnya ditentukan dari isi file,
+func (s *Server) uploadFailed(c *gin.Context, field string, err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, media.ErrBadImage):
+		s.log.Warn("gambar ditolak", "request_id", c.GetString("request_id"), "error", err)
+		respondInvalid(c, map[string]string{field: "Gambar ini tidak bisa dibaca. Coba foto lain."})
+	default:
+		s.log.Error("unggah gambar", "request_id", c.GetString("request_id"), "error", err)
+		respondError(c, http.StatusBadGateway, "upload_failed", "Foto belum berhasil disimpan. Coba lagi sebentar.")
+	}
+	return true
+}
+
+// readImage membaca file dari satu kolom formulir. Jenisnya ditentukan dari isi file,
 // karena nama dan Content-Type bisa diisi sembarangan oleh pengirim.
-func (s *Server) readImage(c *gin.Context) ([]byte, bool) {
+func (s *Server) readImage(c *gin.Context, field string) ([]byte, bool) {
 	// Unggahan lewat sinyal HP bisa lebih lama dari batas waktu server biasa.
 	rc := http.NewResponseController(c.Writer)
 	_ = rc.SetReadDeadline(time.Now().Add(uploadDeadline))
 	_ = rc.SetWriteDeadline(time.Now().Add(uploadDeadline + time.Minute))
 
-	file, _, err := c.Request.FormFile("photo")
+	file, _, err := c.Request.FormFile(field)
 	if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
 		respondError(c, http.StatusRequestEntityTooLarge, "body_too_large", "Ukuran foto paling besar 10 MB.")
 		return nil, false
 	}
 	if err != nil {
-		respondInvalid(c, map[string]string{"photo": "Pilih satu foto."})
+		respondInvalid(c, map[string]string{field: "Pilih satu foto."})
 		return nil, false
 	}
 	defer file.Close()
@@ -125,7 +137,7 @@ func (s *Server) readImage(c *gin.Context) ([]byte, bool) {
 		return nil, false
 	}
 	if !slices.Contains([]string{"image/jpeg", "image/png", "image/webp"}, http.DetectContentType(image)) {
-		respondInvalid(c, map[string]string{"photo": "Pakai foto berformat JPG, PNG, atau WebP."})
+		respondInvalid(c, map[string]string{field: "Pakai foto berformat JPG, PNG, atau WebP."})
 		return nil, false
 	}
 	return image, true
