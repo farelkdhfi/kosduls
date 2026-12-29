@@ -29,6 +29,14 @@ Butuh Go (versi di `backend/go.mod`), Node.js 22, dan satu database Neon.
 2. `npm run dev`
 3. Buka http://localhost:5173
 
+## Akun
+
+Tidak ada halaman pendaftaran. Akun dibuat dari terminal, di folder `backend`:
+
+- `go run ./cmd/user create-owner` membuat akun pemilik
+- `go run ./cmd/user create-tenant` membuat akun penyewa untuk percobaan
+- `go run ./cmd/user reset-password` mengganti password yang lupa dan mengeluarkan semua perangkat
+
 ## Tes
 
 - Backend: `go test ./...`. Tes database hanya jalan kalau `TEST_DATABASE_URL` diisi. Tes itu menghapus isi database, jadi pakai database khusus tes. Di GitHub Actions, tes ini selalu jalan.
@@ -44,4 +52,6 @@ Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file
 - **Status "terisi" dan "lunas" dihitung, tidak disimpan.** Sumbernya sewa aktif dan pembayaran yang diterima, jadi tidak ada dua data yang bisa saling berbeda.
 - **Filter pencarian disimpan di alamat halaman.** Hasil pencarian bisa dibagikan, dan tombol kembali di browser tetap berfungsi.
 - **Aturan penting dijaga database.** Satu unit hanya punya satu sewa aktif, dan satu tagihan hanya punya satu pembayaran yang menunggu atau diterima, walau permintaan datang bersamaan.
+- **Sesi disimpan di database, bukan JWT.** Keluar, ganti password, dan menonaktifkan akun langsung berlaku di semua perangkat.
+- **Percobaan login dibatasi lewat database**, karena Cloud Run bisa menjalankan beberapa instance yang tidak berbagi memori.
 - **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"kosduls/backend/internal/config"
 	"kosduls/backend/internal/db"
 )
 
@@ -18,22 +19,23 @@ type Pinger interface {
 }
 
 type Server struct {
+	cfg     config.Config
 	log     *slog.Logger
 	pinger  Pinger
 	queries db.Querier
 }
 
-func New(log *slog.Logger, pinger Pinger, queries db.Querier) *Server {
-	return &Server{log: log, pinger: pinger, queries: queries}
+func New(cfg config.Config, log *slog.Logger, pinger Pinger, queries db.Querier) *Server {
+	return &Server{cfg: cfg, log: log, pinger: pinger, queries: queries}
 }
 
 func (s *Server) Handler() http.Handler {
 	r := gin.New()
 	r.HandleMethodNotAllowed = true
-	// Header X-Forwarded-For bisa dipalsukan pengunjung, jadi jangan dipercaya
-	// sampai alamat proxy-nya diatur di tahap login.
+	// Header X-Forwarded-For bisa dipalsukan pengunjung. Alamat IP yang sah
+	// dibaca lewat clientIP di auth.go.
 	_ = r.SetTrustedProxies(nil)
-	r.Use(requestLog(s.log), recovery(s.log), secureDefaults())
+	r.Use(requestLog(s.log), recovery(s.log), secureDefaults(), s.sameSiteOnly())
 
 	r.NoRoute(func(c *gin.Context) {
 		respondError(c, http.StatusNotFound, "not_found", "Alamat API tidak ditemukan.")
@@ -48,6 +50,11 @@ func (s *Server) Handler() http.Handler {
 	v1.GET("/facilities", s.listFacilities)
 	v1.GET("/units", s.listUnits)
 	v1.GET("/units/:slug", s.getUnit)
+
+	v1.POST("/auth/login", s.login)
+	v1.POST("/auth/logout", s.logout)
+	v1.GET("/auth/me", s.requireLogin(), s.me)
+	v1.PUT("/auth/password", s.requireLogin(), s.changePassword)
 	return r
 }
 

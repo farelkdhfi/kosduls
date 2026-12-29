@@ -7,6 +7,7 @@ package db
 import (
 	"database/sql/driver"
 	"fmt"
+	"net/netip"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -426,6 +427,13 @@ type Lease struct {
 	IsActive    bool               `json:"is_active"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type LoginAttempt struct {
+	ID        int64              `json:"id"`
+	Email     string             `json:"email"`
+	Ip        netip.Addr         `json:"ip"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type Payment struct {

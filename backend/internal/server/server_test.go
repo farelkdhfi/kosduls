@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"kosduls/backend/internal/config"
 	"kosduls/backend/internal/db"
 )
 
@@ -50,7 +51,7 @@ func TestRoutes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := New(slog.New(slog.DiscardHandler), fakePinger{tt.pingErr}, fakeQueries{facilities: tt.facilities}).Handler()
+			h := New(config.Config{}, slog.New(slog.DiscardHandler), fakePinger{tt.pingErr}, fakeQueries{facilities: tt.facilities}).Handler()
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, http.NoBody))
 

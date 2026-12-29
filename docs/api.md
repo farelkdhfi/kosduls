@@ -65,14 +65,25 @@ Detail menambahkan `description`, `photos: [{"url", "alt_text"}]`, serta `addres
 
 `facilities` berarti unit harus punya semua fasilitas yang disebut. `cover_url` dan `photos` baru terisi di tahap 4, saat unggah foto dibuat.
 
-## Tahap 3: login
+## Tahap 3: login (sudah ada)
 
 | Endpoint | Keterangan |
 |---|---|
-| `POST /auth/login` | `{"email", "password"}` |
-| `POST /auth/logout` | 204 |
-| `GET /auth/me` | `{"id", "name", "email", "role", "must_change_password"}` |
-| `PUT /auth/password` | `{"current_password", "new_password"}`. Semua sesi lain ikut keluar |
+| `POST /auth/login` | `{"email", "password"}`. Menjawab data akun dan memasang cookie sesi 7 hari |
+| `POST /auth/logout` | 204, juga kalau belum login |
+| `GET /auth/me` | `{"id", "name", "email", "role", "must_change_password"}`. `role`: `owner` atau `tenant` |
+| `PUT /auth/password` | `{"current_password", "new_password"}`. Menjawab data akun. Semua perangkat lain ikut keluar |
+
+Kode error yang perlu dibedakan frontend:
+
+| Status | `code` | Arti |
+|---|---|---|
+| 401 | `invalid_credentials` | Email atau password salah |
+| 401 | `not_logged_in` | Belum login atau sesi berakhir |
+| 403 | `forbidden` | Peran akun tidak sesuai |
+| 403 | `password_change_required` | Password awal belum diganti |
+| 403 | `cross_site_request` | Permintaan dikirim dari website lain |
+| 429 | `too_many_attempts` | Terlalu banyak percobaan, tunggu 15 menit |
 
 ## Tahap 4: properti (pemilik)
 
