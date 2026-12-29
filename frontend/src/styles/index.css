@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+/* Semua warna, huruf, dan sudut halaman berasal dari sini. */
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+
+  --color-ink: #16181d;
+  --color-muted: #5b616b;
+  --color-line: #e3e6e9;
+  --color-surface: #f4f5f6;
+  --color-sky: #b9dcf6;
+  --color-sky-soft: #e6f2fb;
+  --color-sky-deep: #1f5f94;
+
+  --radius-control: 0.875rem;
+  --radius-card: 1.25rem;
+  --radius-stage: 2rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-sky-deep);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0s !important;
+    }
+  }
+}
+
+@utility shell {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+  @variant md {
+    padding-inline: 2.5rem;
+  }
+}
