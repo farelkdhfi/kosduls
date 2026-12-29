@@ -5,7 +5,9 @@ import { PublicLayout } from './layouts/PublicLayout'
 import { adminNav, tenantNav } from './lib/navigation'
 import { AccountPage } from './pages/AccountPage'
 import { InquiriesPage } from './pages/admin/InquiriesPage'
+import { InvoicesPage } from './pages/admin/InvoicesPage'
 import { NewTenantPage } from './pages/admin/NewTenantPage'
+import { PaymentsPage } from './pages/admin/PaymentsPage'
 import { PropertiesPage } from './pages/admin/PropertiesPage'
 import { PropertyFormPage } from './pages/admin/PropertyFormPage'
 import { PropertyPage } from './pages/admin/PropertyPage'
@@ -17,6 +19,7 @@ import { CrashPage, NotFoundPage } from './pages/ErrorPages'
 import { FaqPage } from './pages/FaqPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
+import { MyInvoicesPage } from './pages/tenant/MyInvoicesPage'
 import { SearchPage } from './pages/SearchPage'
 import { UnitPage } from './pages/UnitPage'
 import { UpcomingPage } from './pages/UpcomingPage'
@@ -57,8 +60,8 @@ export const routes: RouteObject[] = [
           { path: 'penyewa/baru', element: <NewTenantPage /> },
           { path: 'penyewa/:tenantId', element: <TenantPage /> },
           { path: 'pengaturan', element: <SettingsPage /> },
-          { path: 'tagihan', element: <UpcomingPage title="Tagihan" stage={6} /> },
-          { path: 'pembayaran', element: <UpcomingPage title="Bukti bayar" stage={6} /> },
+          { path: 'tagihan', element: <InvoicesPage /> },
+          { path: 'pembayaran', element: <PaymentsPage /> },
           { path: 'keluhan', element: <UpcomingPage title="Keluhan" stage={8} /> },
           { path: 'pengeluaran', element: <UpcomingPage title="Pengeluaran" stage={7} /> },
           { path: 'laporan', element: <UpcomingPage title="Laporan" stage={7} /> },
@@ -75,7 +78,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'akun', element: <AccountPage /> },
           { index: true, element: <UpcomingPage title="Hunian saya" stage={8} /> },
-          { path: 'tagihan', element: <UpcomingPage title="Tagihan" stage={8} /> },
+          { path: 'tagihan', element: <MyInvoicesPage /> },
           { path: 'keluhan', element: <UpcomingPage title="Keluhan" stage={8} /> },
         ],
       },
