@@ -64,6 +64,41 @@ export function TextArea({ label, hint, error, ...input }: AreaProps) {
   )
 }
 
+type SelectProps = Omit<ComponentProps<'select'>, 'id' | 'className'> & { label: string; hint?: string; error?: string }
+
+export function SelectField({ label, hint, error, children, ...input }: SelectProps) {
+  const id = useId()
+  return (
+    <div>
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      <select
+        {...input}
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={hint || error ? `${id}-note` : undefined}
+        className={`mt-2 block min-h-12 w-full cursor-pointer rounded-control border bg-white px-3 focus:border-ink ${error ? 'border-danger' : 'border-line'}`}
+      >
+        {children}
+      </select>
+      {(error || hint) && (
+        <p id={`${id}-note`} className={`mt-2 text-sm ${error ? 'font-medium text-danger' : 'text-muted'}`}>
+          {error || hint}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function SavedNote({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="rounded-control bg-sky-soft px-4 py-3 font-medium text-sky-deep">
+      {children}
+    </p>
+  )
+}
+
 /** Kolom rupiah dengan titik ribuan. Baca nilainya dengan `readNumber`. */
 export function MoneyField({ defaultValue, ...props }: Omit<FieldProps, 'type' | 'defaultValue' | 'children'> & { defaultValue?: number }) {
   return (

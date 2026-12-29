@@ -3,12 +3,13 @@ import { lazy, Suspense, useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { Gallery } from '../components/Gallery'
 import { ButtonLink } from '../components/ButtonLink'
+import { InquiryDialog } from '../components/InquiryDialog'
 import { ActionButton, Notice } from '../components/Notice'
 import { PageTitle } from '../components/PageTitle'
 import { StatusBadge } from '../components/StatusBadge'
 import { UnitArt } from '../components/UnitArt'
 import { ApiError } from '../lib/api'
-import { formatRupiah, policyLabel, useUnit, type UnitDetail } from '../lib/catalog'
+import { formatRupiah, policyLabel, useSite, useUnit, type UnitDetail } from '../lib/catalog'
 import { whatsAppLink } from '../lib/site'
 
 const UnitMap = lazy(() => import('../components/UnitMap'))
@@ -130,33 +131,35 @@ function Detail({ unit }: { unit: UnitDetail }) {
 }
 
 function PriceCard({ unit }: { unit: UnitDetail }) {
-  const chat = whatsAppLink(`Halo, saya melihat ${unit.name} di ${unit.property.name} lewat Kosduls. Apakah masih kosong?`)
+  const { data: site } = useSite()
+  const chat = whatsAppLink(`Halo, saya melihat ${unit.name} di ${unit.property.name} lewat Kosduls. Apakah masih kosong?`, site?.whatsapp)
 
   return (
     <aside aria-label="Harga dan ketersediaan" className="rounded-card bg-surface p-6 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
       <StatusBadge status={unit.status} />
       <p className="mt-4 text-3xl font-semibold tracking-tight">{formatRupiah(unit.monthly_price)}</p>
       <p className="mt-1 text-muted">per bulan</p>
-      {unit.status !== 'tersedia' && (
+      {unit.status === 'tersedia' ? (
+        <div className="mt-6 grid gap-3">
+          <InquiryDialog unit={unit} />
+          {chat && (
+            <a
+              href={chat}
+              target="_blank"
+              rel="noreferrer"
+              className="flex min-h-12 items-center justify-center rounded-control border border-line bg-white px-5 font-semibold transition-colors hover:border-ink"
+            >
+              Tanya lewat WhatsApp
+            </a>
+          )}
+        </div>
+      ) : (
         <div className="mt-6">
           <p className="mb-4 text-sm leading-relaxed text-muted">
             {unit.status === 'terisi' ? 'Hunian ini sedang ditempati.' : 'Hunian ini belum bisa ditempati.'}
           </p>
           <ButtonLink to={`/cari?tipe=${unit.property.type}&tersedia=ya`}>Lihat yang masih kosong</ButtonLink>
         </div>
-      )}
-      {unit.status === 'tersedia' && chat && (
-        <a
-          href={chat}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-6 flex min-h-12 items-center justify-center rounded-control bg-ink px-5 font-semibold text-white transition-colors hover:bg-ink/85"
-        >
-          Tanya lewat WhatsApp
-        </a>
-      )}
-      {import.meta.env.DEV && unit.status === 'tersedia' && !chat && (
-        <p className="mt-6 text-sm text-muted">Khusus development: isi nomor pemilik di src/lib/site.ts supaya tombol WhatsApp tampil.</p>
       )}
     </aside>
   )
