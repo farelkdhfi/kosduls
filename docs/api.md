@@ -36,11 +36,11 @@ Nilai tetap:
 | `GET /health/ready` | `{"status": "ok"}`, atau 503 kalau database mati |
 | `GET /facilities` | `[{"id": 1, "slug": "ac", "name": "AC"}]` |
 
-## Tahap 2: katalog
+## Tahap 2: katalog (sudah ada)
 
 | Endpoint | Keterangan |
 |---|---|
-| `GET /units` | Filter: `q`, `type`, `policy`, `min_price`, `max_price`, `facilities=ac,wifi`, `available=true`. Urutan: `sort=price_asc`, `price_desc`, `newest`. Halaman: `page`, `per_page` |
+| `GET /units` | Filter: `q`, `type`, `policy`, `min_price`, `max_price`, `facilities=ac,wifi`, `available=true`. Urutan: `sort=price_asc`, `price_desc`, `newest`. Halaman: `page`, `per_page` (paling banyak 50) |
 | `GET /units/{slug}` | Detail unit dan propertinya |
 
 Satu unit di daftar:
@@ -55,13 +55,15 @@ Satu unit di daftar:
   "cover_url": null,
   "facilities": [{"slug": "ac", "name": "AC"}],
   "property": {
-    "name": "Kos Melati", "type": "kos", "occupant_policy": "putri",
+    "slug": "kos-melati", "name": "Kos Melati", "type": "kos", "occupant_policy": "putri",
     "city": "Tasikmalaya", "latitude": -7.33, "longitude": 108.22
   }
 }
 ```
 
-Detail menambahkan `description`, `photos: [{"url", "alt_text"}]`, serta `address`, `description`, dan `rules` di dalam `property`.
+Detail menambahkan `description`, `photos: [{"url", "alt_text"}]`, serta `address`, `description`, dan `rules` di dalam `property`. `size_m2`, `latitude`, dan `longitude` bisa `null`.
+
+`facilities` berarti unit harus punya semua fasilitas yang disebut. `cover_url` dan `photos` baru terisi di tahap 4, saat unggah foto dibuat.
 
 ## Tahap 3: login
 
