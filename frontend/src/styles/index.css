@@ -55,3 +55,20 @@
     padding-inline: 2.5rem;
   }
 }
+
+@layer components {
+  .map-pin {
+    @apply -translate-x-1/2 -translate-y-1/2 rounded-control bg-ink px-3 py-2 font-sans text-sm font-bold whitespace-nowrap text-white ring-2 ring-white;
+  }
+  .map-link {
+    @apply mt-2 block font-sans text-sm underline underline-offset-2;
+  }
+}
+
+/* Leaflet mewarnai tautan di dalam peta dengan aturan yang lebih kuat dari layer di atas. */
+.leaflet-container {
+  font-family: inherit;
+}
+.leaflet-container a.map-link {
+  color: var(--color-ink);
+}
