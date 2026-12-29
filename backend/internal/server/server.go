@@ -1,0 +1,78 @@
+// Package server berisi router, middleware, dan handler HTTP.
+package server
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"kosduls/backend/internal/db"
+)
+
+// Pinger dan db.Querier berupa interface supaya handler bisa dites tanpa database.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+type Server struct {
+	log     *slog.Logger
+	pinger  Pinger
+	queries db.Querier
+}
+
+func New(log *slog.Logger, pinger Pinger, queries db.Querier) *Server {
+	return &Server{log: log, pinger: pinger, queries: queries}
+}
+
+func (s *Server) Handler() http.Handler {
+	r := gin.New()
+	r.HandleMethodNotAllowed = true
+	// Header X-Forwarded-For bisa dipalsukan pengunjung, jadi jangan dipercaya
+	// sampai alamat proxy-nya diatur di tahap login.
+	_ = r.SetTrustedProxies(nil)
+	r.Use(requestLog(s.log), recovery(s.log), secureDefaults())
+
+	r.NoRoute(func(c *gin.Context) {
+		respondError(c, http.StatusNotFound, "not_found", "Alamat API tidak ditemukan.")
+	})
+	r.NoMethod(func(c *gin.Context) {
+		respondError(c, http.StatusMethodNotAllowed, "method_not_allowed", "Metode ini tidak didukung.")
+	})
+
+	v1 := r.Group("/api/v1")
+	v1.GET("/health", s.health)
+	v1.GET("/health/ready", s.ready)
+	v1.GET("/facilities", s.listFacilities)
+	return r
+}
+
+// health menjawab "aplikasi menyala". Tidak menyentuh database, supaya
+// pengecekan rutin tidak membangunkan Neon yang sedang tidur.
+func (s *Server) health(c *gin.Context) {
+	respondData(c, http.StatusOK, gin.H{"status": "ok"})
+}
+
+// ready menjawab "aplikasi siap melayani", termasuk koneksi ke database.
+func (s *Server) ready(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+	if err := s.pinger.Ping(ctx); err != nil {
+		s.log.Error("database tidak terjangkau", "request_id", c.GetString("request_id"), "error", err)
+		respondError(c, http.StatusServiceUnavailable, "database_unavailable", "Database belum bisa dihubungi.")
+		return
+	}
+	respondData(c, http.StatusOK, gin.H{"status": "ok"})
+}
+
+func (s *Server) listFacilities(c *gin.Context) {
+	items, err := s.queries.ListFacilities(c.Request.Context())
+	if err != nil {
+		s.log.Error("ambil fasilitas", "request_id", c.GetString("request_id"), "error", err)
+		respondError(c, http.StatusInternalServerError, "internal_error", "Terjadi kesalahan di server. Coba lagi sebentar.")
+		return
+	}
+	respondData(c, http.StatusOK, items)
+}

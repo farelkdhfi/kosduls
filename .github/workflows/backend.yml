@@ -1,0 +1,41 @@
+name: Backend
+
+on:
+  pull_request:
+    paths: [backend/**, .github/workflows/backend.yml]
+  push:
+    branches: [main]
+    paths: [backend/**, .github/workflows/backend.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kosduls_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: Kode sqlc sesuai dengan query
+        run: go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0 diff
+      - run: go test -race ./...
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/kosduls_test
