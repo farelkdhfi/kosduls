@@ -24,6 +24,7 @@ type Querier interface {
 	CountPropertyPhotos(ctx context.Context, id int64) (int64, error)
 	CountRecentInquiries(ctx context.Context, senderIp *netip.Addr) (int64, error)
 	CountUnitPhotos(ctx context.Context, id int64) (int64, error)
+	CreateExpense(ctx context.Context, arg CreateExpenseParams) (int64, error)
 	CreateInquiry(ctx context.Context, arg CreateInquiryParams) error
 	// Tidak ada baris yang kembali kalau akunnya bukan penyewa aktif, atau
 	// huniannya tidak ada atau sedang diperbaiki.
@@ -32,6 +33,7 @@ type Querier interface {
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateUnit(ctx context.Context, arg CreateUnitParams) (int64, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteExpense(ctx context.Context, id int64) (string, error)
 	DeleteExpiredAuthData(ctx context.Context) error
 	DeleteLoginAttempt(ctx context.Context, id int64) error
 	DeletePhoto(ctx context.Context, id int64) (string, error)
@@ -59,12 +61,17 @@ type Querier interface {
 	// Akun yang dinonaktifkan langsung kehilangan akses, walau sesinya masih ada.
 	GetSessionUser(ctx context.Context, tokenHash []byte) (User, error)
 	GetSettings(ctx context.Context) (Setting, error)
+	GetSummary(ctx context.Context) (GetSummaryRow, error)
 	GetTenant(ctx context.Context, id int64) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
+	// Nama yang dicatat saat kejadian didahulukan. Untuk sewa, tagihan, dan
+	// pembayaran, namanya diambil dari data terkait.
+	ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error)
 	ListAdminProperties(ctx context.Context) ([]ListAdminPropertiesRow, error)
 	ListAvailableUnits(ctx context.Context) ([]ListAvailableUnitsRow, error)
 	// Filter yang kosong (NULL) dilewati. total dihitung sebelum LIMIT.
 	ListCatalog(ctx context.Context, arg ListCatalogParams) ([]ListCatalogRow, error)
+	ListExpenses(ctx context.Context, arg ListExpensesParams) ([]ListExpensesRow, error)
 	ListFacilities(ctx context.Context) ([]Facility, error)
 	// Foto unit tampil lebih dulu, lalu foto area bersama milik propertinya.
 	ListGallery(ctx context.Context, arg ListGalleryParams) ([]string, error)
@@ -84,6 +91,11 @@ type Querier interface {
 	// Berlaku juga untuk pembayaran yang telanjur diterima. Nomor kwitansinya
 	// tetap tersimpan sebagai jejak, tapi kwitansinya tidak bisa diunduh lagi.
 	RejectPayment(ctx context.Context, arg RejectPaymentParams) (int64, error)
+	// Pemasukan dihitung di bulan uangnya diterima, bukan bulan tagihannya. Bulan
+	// tanpa transaksi tetap muncul dengan nilai nol.
+	ReportByMonth(ctx context.Context, arg ReportByMonthParams) ([]ReportByMonthRow, error)
+	// Rincian untuk file Excel, dari yang paling lama.
+	ReportTransactions(ctx context.Context, arg ReportTransactionsParams) ([]ReportTransactionsRow, error)
 	// Foto sampul adalah foto dengan urutan terkecil.
 	SetCoverPhoto(ctx context.Context, id int64) (int64, error)
 	SetInvoiceCancelled(ctx context.Context, arg SetInvoiceCancelledParams) (int64, error)
@@ -91,6 +103,7 @@ type Querier interface {
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
 	// Tidak ada baris yang kembali kalau tagihannya bukan milik penyewa ini.
 	SubmitPayment(ctx context.Context, arg SubmitPaymentParams) (int64, error)
+	UpdateExpense(ctx context.Context, arg UpdateExpenseParams) (int64, error)
 	UpdateInquiry(ctx context.Context, arg UpdateInquiryParams) (string, error)
 	// Tagihan yang sudah punya bukti atau sudah lunas tidak bisa diubah lagi.
 	UpdateInvoice(ctx context.Context, arg UpdateInvoiceParams) (int64, error)

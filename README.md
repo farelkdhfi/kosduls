@@ -58,4 +58,5 @@ Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file
 - **Harga dan jatuh tempo disalin ke data sewa.** Mengubah harga kamar atau pengaturan tidak mengubah sewa yang sedang berjalan.
 - **Tagihan dibuat saat halamannya dibuka, bukan lewat jadwal.** Cloud Run mati saat tidak ada pengunjung, sedangkan perintah pembuatannya aman dijalankan berkali-kali.
 - **Bukti bayar tidak punya alamat publik.** Gambarnya diambil lewat backend setelah pemiliknya diperiksa.
+- **Laporan diunduh sebagai Excel, bukan CSV.** Pemisah kolom CSV tergantung pengaturan bahasa komputer, jadi sering berantakan saat dibuka.
 - **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.

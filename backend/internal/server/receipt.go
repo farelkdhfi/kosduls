@@ -12,10 +12,10 @@ import (
 	"kosduls/backend/internal/db"
 )
 
-var months = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+var monthNames = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
 func longDate(t time.Time) string {
-	return fmt.Sprintf("%d %s %d", t.Day(), months[t.Month()-1], t.Year())
+	return fmt.Sprintf("%d %s %d", t.Day(), monthNames[t.Month()-1], t.Year())
 }
 
 func rupiah(amount int64) string {
@@ -49,7 +49,7 @@ func receiptPDF(p db.GetPaymentRow) ([]byte, error) {
 	method := map[db.PaymentMethod]string{db.PaymentMethodTransfer: "Transfer", db.PaymentMethodTunai: "Tunai"}[p.Method]
 	for _, row := range [][2]string{
 		{"Sudah diterima dari", p.TenantName},
-		{"Untuk", fmt.Sprintf("Sewa %s, %s, bulan %s %d", p.UnitName, p.PropertyName, months[p.Period.Time.Month()-1], p.Period.Time.Year())},
+		{"Untuk", fmt.Sprintf("Sewa %s, %s, bulan %s %d", p.UnitName, p.PropertyName, monthNames[p.Period.Time.Month()-1], p.Period.Time.Year())},
 		{"Tanggal bayar", longDate(p.PaidOn.Time)},
 		{"Cara bayar", method},
 		{"Terbilang", inWords(p.Amount) + " rupiah"},
