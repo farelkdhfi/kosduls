@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { adminNav, publicNav, tenantNav } from './lib/navigation'
+import { activeItem, adminNav, publicNav, tenantNav } from './lib/navigation'
 import type { Role } from './lib/auth'
 import { createQueryClient, meKey } from './lib/queryClient'
 import { routes } from './routes'
@@ -28,7 +28,7 @@ const open = (path: string, role?: Role) => {
 
 it.each<[string, Role | undefined]>([
   ...publicNav.map((item): [string, undefined] => [item.to, undefined]),
-  ...adminNav.map((item): [string, Role] => [item.to, 'owner']),
+  ...adminNav.flatMap((item) => [item, ...(item.tabs ?? [])]).map((page): [string, Role] => [page.to, 'owner']),
   ...tenantNav.map((item): [string, Role] => [item.to, 'tenant']),
 ])('menu %s mengarah ke halaman yang ada', async (path, role) => {
   open(path, role)
@@ -39,6 +39,21 @@ it('alamat yang salah menampilkan jalan kembali', () => {
   open('/tidak-ada')
   expect(screen.getByRole('heading', { level: 1, name: 'Halaman tidak ditemukan' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Kembali ke beranda' }).getAttribute('href')).toBe('/')
+})
+
+it.each([
+  ['/admin', 'Beranda'],
+  ['/admin/pembayaran', 'Tagihan'],
+  ['/admin/properti/3/unit/baru', 'Kamar dan rumah'],
+  ['/admin/keluhan', 'Kotak masuk'],
+  ['/admin/tampilan', 'Pengaturan'],
+])('halaman %s menandai menu %s', (path, label) => {
+  expect(activeItem(adminNav, path)?.label).toBe(label)
+})
+
+it('alamat lama daftar properti pindah ke halaman gabungannya', async () => {
+  const router = open('/admin/properti', 'owner')
+  await waitFor(() => expect(router.state.location.pathname).toBe('/admin/unit'))
 })
 
 it('menu HP terbuka, lalu tertutup setelah memilih halaman', async () => {

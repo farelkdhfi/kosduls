@@ -28,6 +28,7 @@ beforeEach(() => {
     if (key === 'GET /admin/properties/1') {
       return Response.json({ data: { id: 1, slug: 'a', type: 'kos', name: 'Kos A', description: '', occupant_policy: 'campur', address: 'Jl. A', city: 'B', latitude: null, longitude: null, rules: [], is_published: true, photos, units: [] } })
     }
+    if (init.method === 'GET') return Response.json({ error: { code: 'x', message: `Tidak ada: ${key}` } }, { status: 404 })
     calls.push({ key, file: init.body instanceof FormData ? (init.body.get('photo') as File) : undefined })
     return failure ?? new Response(null, { status: 204 })
   }))
