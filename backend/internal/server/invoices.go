@@ -44,7 +44,7 @@ func toInvoiceJSON(o db.InvoiceOverview) invoiceJSON {
 	return out
 }
 
-// generateInvoices dipanggil setiap kali tagihan dibuka. Cloud Run mati saat
+// generateInvoices dipanggil setiap kali tagihan dibuka. Server gratis mati saat
 // tidak ada pengunjung, jadi jadwal di dalam aplikasi tidak bisa diandalkan.
 // Karena perintahnya aman diulang, cara ini selalu menghasilkan data terbaru.
 func (s *Server) generateInvoices(ctx context.Context) error {

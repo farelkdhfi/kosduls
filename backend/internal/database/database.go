@@ -16,8 +16,8 @@ import (
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
-// Connect membuat kumpulan koneksi. Jumlahnya dibatasi kecil karena Cloud Run
-// bisa menyalakan beberapa instance sekaligus.
+// Connect membuat kumpulan koneksi. Jumlahnya dibatasi kecil karena versi lama
+// dan baru aplikasi sempat berjalan bersamaan saat deploy.
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {

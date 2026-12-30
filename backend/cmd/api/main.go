@@ -31,7 +31,7 @@ func main() {
 }
 
 func run(log *slog.Logger) error {
-	_ = godotenv.Load() // .env hanya ada di komputer sendiri, bukan di Cloud Run
+	_ = godotenv.Load() // .env hanya ada di komputer sendiri, bukan di hosting
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -83,7 +83,7 @@ func run(log *slog.Logger) error {
 	case <-ctx.Done():
 	}
 
-	// Cloud Run memberi waktu sekitar 10 detik sebelum mematikan paksa.
+	// Hosting hanya memberi waktu sebentar sebelum mematikan paksa.
 	log.Info("menyelesaikan permintaan yang masih berjalan")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
