@@ -22,6 +22,15 @@ export type PageMeta = { page: number; per_page: number; total: number }
 type Init = { method?: string; body?: unknown; signal?: AbortSignal }
 type Body = { data?: unknown; meta?: PageMeta; error?: { code: string; message: string; fields?: Record<string, string> } }
 
+// Server gratis mati setelah 15 menit tanpa pengunjung, dan butuh sekitar satu
+// menit untuk menyala lagi.
+const SLEEPS_AFTER = 14 * 60_000
+let lastAnswer = -Infinity
+
+/** Benar kalau server belum menjawab apa pun belakangan ini, jadi mungkin sedang mati. */
+export const serverMayBeAsleep = () => Date.now() - lastAnswer > SLEEPS_AFTER
+export const isStarting = (error: Error | null) => error instanceof ApiError && error.code === 'backend_starting'
+
 /** Memanggil API Kosduls dan mengembalikan isi `data`. Selain itu, melempar ApiError. */
 export async function api<T>(path: string, init?: Init): Promise<T> {
   return (await request(path, init))?.data as T
@@ -47,6 +56,7 @@ async function request(path: string, init: Init = {}): Promise<Body | undefined>
     throw new ApiError(0, 'network_error', 'Tidak bisa terhubung. Periksa koneksi internet, lalu coba lagi.')
   }
 
+  if (res.status < 500) lastAnswer = Date.now()
   if (res.status === 204) return undefined
 
   const body = (await res.json().catch(() => null)) as Body | null
