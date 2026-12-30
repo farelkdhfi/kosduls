@@ -24,6 +24,13 @@ it('meneruskan permintaan dan menimpa header yang dipalsukan', async () => {
   expect(res.headers.get('Set-Cookie')).toBe('a=b')
 })
 
+it('halaman tunggu dari hosting diubah menjadi pesan yang dimengerti website', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Loading</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })))
+  const res = await worker.fetch(new Request('https://kosduls.test/api/v1/units'), { BACKEND_URL: 'https://api.test' })
+  expect(res.status).toBe(503)
+  expect(await res.json()).toMatchObject({ error: { code: 'backend_starting' } })
+})
+
 it('menjelaskan kalau backend mati', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('gagal')))
   const res = await worker.fetch(new Request('https://kosduls.test/api/v1/units'), { BACKEND_URL: 'https://api.test' })
