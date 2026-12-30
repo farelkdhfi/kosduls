@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react'
 import { fieldErrors } from '../lib/api'
 import { formatRupiah } from '../lib/catalog'
-import { addMonths, dueDayFrom, formatDate, today } from '../lib/dates'
+import { addMonths, dueDayFrom, formatDate, formatPeriod, periodsBetween, today } from '../lib/dates'
 import { readNumber } from '../lib/numbers'
 import { useAvailableUnits, useEndLease, useSaveLease, useSettings, useStartLease, type AvailableUnit, type Lease, type Settings } from '../lib/tenancy'
-import { FormError, MoneyField, SavedNote, SelectField, SubmitButton, TextField } from './form'
+import { AddInvoiceDialog } from './BillingDialogs'
+import { CheckField, FormError, MoneyField, SavedNote, SelectField, SubmitButton, TextField } from './form'
 
-const days = Array.from({ length: 28 }, (_, i) => i + 1)
+const days = Array.from({ length: 31 }, (_, i) => i + 1)
 
 export function StartLease({ tenantId, unitId }: { tenantId: number; unitId?: number }) {
   const units = useAvailableUnits()
@@ -25,6 +26,13 @@ function StartLeaseForm({ tenantId, units, settings, initialUnit }: StartProps) 
   const [unit, setUnit] = useState(units.find((u) => u.id === initialUnit))
   const [date, setDate] = useState(today())
   const [dueDay, setDueDay] = useState(settings.default_due_day ?? dueDayFrom(date))
+  const [free, setFree] = useState(false)
+  const thisMonth = today().slice(0, 7)
+  const [chosenStart, setBillingStart] = useState(thisMonth)
+  const firstMonth = date.slice(0, 7)
+  // Sewa lama yang baru dicatat perlu tahu sejak bulan apa mulai ditagih.
+  const older = firstMonth !== '' && firstMonth < thisMonth
+  const billingStart = !older ? '' : chosenStart < firstMonth ? firstMonth : chosenStart
   const errors = fieldErrors(start.error)
   const properties = [...new Set(units.map((u) => u.property_name))]
 
@@ -39,7 +47,8 @@ function StartLeaseForm({ tenantId, units, settings, initialUnit }: StartProps) 
           tenant_id: tenantId,
           unit_id: unit?.id ?? 0,
           start_date: date,
-          monthly_rent: readNumber(form.get('monthly_rent')) ?? 0,
+          billing_start: free ? '' : billingStart,
+          monthly_rent: free ? 0 : (readNumber(form.get('monthly_rent')) ?? 0),
           deposit: readNumber(form.get('deposit')) ?? 0,
           due_day: dueDay,
         })
@@ -71,12 +80,28 @@ function StartLeaseForm({ tenantId, units, settings, initialUnit }: StartProps) 
           }}
           error={errors.start_date}
         />
-        <DueDay value={dueDay} onChange={setDueDay} error={errors.due_day} />
+        {!free && <DueDay value={dueDay} onChange={setDueDay} error={errors.due_day} />}
         {/* key membuat harga ikut berganti saat hunian lain dipilih. */}
-        <MoneyField key={unit?.id} label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={unit?.monthly_price} error={errors.monthly_rent} />
+        {!free && <MoneyField key={unit?.id} label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={unit?.monthly_price} error={errors.monthly_rent} />}
         <MoneyField label="Deposit (Rp)" name="deposit" defaultValue={settings.default_deposit} hint="Isi 0 kalau tanpa deposit." error={errors.deposit} />
       </div>
-      {dueDay !== dueDayFrom(date) && !date.endsWith('-01') && (
+      {older && !free && (
+        <SelectField
+          label="Mulai ditagih bulan"
+          value={billingStart}
+          onChange={(e) => setBillingStart(e.target.value)}
+          hint="Pilih bulan lalu kalau masih ada yang belum dibayar, atau bulan depan kalau sudah lunas di muka."
+          error={errors.billing_start}
+        >
+          {periodsBetween(max(firstMonth, shift(thisMonth, -24)), shift(thisMonth, 12)).map((p) => (
+            <option key={p} value={p}>
+              {formatPeriod(p)}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      <CheckField label="Gratis, tidak ditagih" checked={free} onChange={(e) => setFree(e.target.checked)} hint="Untuk keluarga atau penjaga. Bisa diubah kapan saja." />
+      {!free && !older && dueDay !== dueDayFrom(date) && !date.endsWith('-01') && (
         <p className="rounded-control bg-surface px-4 py-3 text-sm leading-relaxed">
           Karena jatuh temponya berbeda dari tanggal masuk, tagihan pertama dihitung per hari sampai akhir bulan. Bulan berikutnya penuh.
         </p>
@@ -87,9 +112,18 @@ function StartLeaseForm({ tenantId, units, settings, initialUnit }: StartProps) 
   )
 }
 
+const shift = (period: string, months: number) => addMonths(`${period}-01`, months).slice(0, 7)
+const max = (a: string, b: string) => (a > b ? a : b)
+
 function DueDay({ value, onChange, error }: { value: number; onChange: (day: number) => void; error?: string }) {
   return (
-    <SelectField label="Jatuh tempo tiap bulan" value={value} onChange={(e) => onChange(Number(e.target.value))} error={error}>
+    <SelectField
+      label="Jatuh tempo tiap bulan"
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      hint={value > 28 ? 'Di bulan yang lebih pendek, dipakai hari terakhirnya.' : undefined}
+      error={error}
+    >
       {days.map((day) => (
         <option key={day} value={day}>
           Tanggal {day}
@@ -102,6 +136,7 @@ function DueDay({ value, onChange, error }: { value: number; onChange: (day: num
 export function ActiveLease({ lease }: { lease: Lease }) {
   const save = useSaveLease(lease.id)
   const [dueDay, setDueDay] = useState(lease.due_day)
+  const [free, setFree] = useState(lease.monthly_rent === 0)
   const errors = fieldErrors(save.error)
 
   return (
@@ -113,7 +148,10 @@ export function ActiveLease({ lease }: { lease: Lease }) {
           </h2>
           <p className="mt-1 text-muted">Sejak {formatDate(lease.start_date)}</p>
         </div>
-        <EndLease lease={lease} />
+        <div className="flex flex-wrap gap-2">
+          <AddInvoiceDialog leaseId={lease.id} />
+          <EndLease lease={lease} />
+        </div>
       </div>
       <form
         noValidate
@@ -121,14 +159,15 @@ export function ActiveLease({ lease }: { lease: Lease }) {
         onSubmit={(e) => {
           e.preventDefault()
           const form = new FormData(e.currentTarget)
-          save.mutate({ monthly_rent: readNumber(form.get('monthly_rent')) ?? 0, deposit: readNumber(form.get('deposit')) ?? 0, due_day: dueDay })
+          save.mutate({ monthly_rent: free ? 0 : (readNumber(form.get('monthly_rent')) ?? 0), deposit: readNumber(form.get('deposit')) ?? 0, due_day: dueDay })
         }}
       >
         <div className="grid gap-6 sm:grid-cols-3">
-          <MoneyField label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={lease.monthly_rent} error={errors.monthly_rent} />
+          {!free && <MoneyField label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={lease.monthly_rent} error={errors.monthly_rent} />}
           <MoneyField label="Deposit (Rp)" name="deposit" defaultValue={lease.deposit} error={errors.deposit} />
-          <DueDay value={dueDay} onChange={setDueDay} error={errors.due_day} />
+          {!free && <DueDay value={dueDay} onChange={setDueDay} error={errors.due_day} />}
         </div>
+        <CheckField label="Gratis, tidak ditagih" checked={free} onChange={(e) => setFree(e.target.checked)} hint="Tagihan yang sudah ada tidak ikut berubah. Kalau mulai membayar, ditagih sejak bulan ini." />
         {save.isSuccess && <SavedNote>Perubahan sewa sudah disimpan. Berlaku untuk tagihan berikutnya.</SavedNote>}
         <FormError error={save.error} />
         <SubmitButton pending={save.isPending}>Simpan perubahan sewa</SubmitButton>

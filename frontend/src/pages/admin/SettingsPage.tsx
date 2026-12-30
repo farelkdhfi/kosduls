@@ -53,11 +53,11 @@ function SettingsForm({ settings }: { settings: Settings }) {
               label="Jatuh tempo sewa baru"
               value={dueDay ?? ''}
               onChange={(e) => setDueDay(e.target.value ? Number(e.target.value) : null)}
-              hint="Masih bisa diubah untuk tiap penyewa."
+              hint="Masih bisa diubah untuk tiap penyewa. Di bulan yang lebih pendek, dipakai hari terakhirnya."
               error={errors.default_due_day}
             >
               <option value="">Ikut tanggal masuk penyewa</option>
-              {Array.from({ length: 28 }, (_, i) => (
+              {Array.from({ length: 31 }, (_, i) => (
                 <option key={i} value={i + 1}>
                   Tanggal {i + 1} untuk semua
                 </option>

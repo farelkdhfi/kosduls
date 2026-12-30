@@ -26,7 +26,7 @@ export function TenantsPage() {
                     <Link to={`/admin/penyewa/${t.id}`} className="font-semibold after:absolute after:inset-0 after:rounded-control hover:text-sky-deep">
                       {t.name}
                     </Link>
-                    <p className="truncate text-sm text-muted">{t.email}</p>
+                    <p className="truncate text-sm text-muted">{t.email || 'Tanpa akun'}</p>
                   </div>
                   <p className="text-sm">{!t.is_active ? 'Akun nonaktif' : t.living_in || <span className="text-muted">Tidak sedang menyewa</span>}</p>
                 </li>

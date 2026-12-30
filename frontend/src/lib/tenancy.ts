@@ -62,7 +62,7 @@ export const useTenants = () => useQuery({ queryKey: ['admin', 'tenants'], query
 export const useTenant = (id: string) =>
   useQuery({ queryKey: ['admin', 'tenant', id], queryFn: ({ signal }) => api<Tenant>(`/admin/tenants/${encodeURIComponent(id)}`, { signal }) })
 export const useAddTenant = () =>
-  useChange((body: TenantInput) => api<{ id: number; temporary_password: string }>('/admin/tenants', { method: 'POST', body }))
+  useChange((body: TenantInput) => api<{ id: number; temporary_password: string | null }>('/admin/tenants', { method: 'POST', body }))
 export const useSaveTenant = (id: number) =>
   useChange((body: TenantInput & { is_active: boolean }) => api<void>(`/admin/tenants/${id}`, { method: 'PUT', body }))
 export const useResetPassword = (id: number) =>
@@ -72,7 +72,7 @@ export type AvailableUnit = { id: number; name: string; property_name: string; p
 export const useAvailableUnits = () =>
   useQuery({ queryKey: ['admin', 'available-units'], queryFn: ({ signal }) => api<AvailableUnit[]>('/admin/available-units', { signal }) })
 
-export type LeaseInput = { tenant_id: number; unit_id: number; start_date: string; monthly_rent: number; deposit: number; due_day: number }
+export type LeaseInput = { tenant_id: number; unit_id: number; start_date: string; billing_start: string; monthly_rent: number; deposit: number; due_day: number }
 export const useStartLease = () => useChange((body: LeaseInput) => api<{ id: number }>('/admin/leases', { method: 'POST', body }))
 export const useSaveLease = (id: number) =>
   useChange((body: Pick<LeaseInput, 'monthly_rent' | 'deposit' | 'due_day'>) => api<void>(`/admin/leases/${id}`, { method: 'PUT', body }))
