@@ -19,7 +19,7 @@ function SlowNotice() {
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-4">
       {slow && (
         <p className="max-w-md rounded-card bg-ink px-5 py-4 text-sm leading-relaxed text-white">
-          Server sedang dinyalakan, biasanya sekitar satu menit. Biarkan halaman ini terbuka, setelah itu akan cepat kembali.
+          Server sedang dinyalakan. Biarkan halaman ini terbuka, datanya akan tampil sendiri.
         </p>
       )}
     </div>

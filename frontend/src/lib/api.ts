@@ -22,9 +22,9 @@ export type PageMeta = { page: number; per_page: number; total: number }
 type Init = { method?: string; body?: unknown; signal?: AbortSignal }
 type Body = { data?: unknown; meta?: PageMeta; error?: { code: string; message: string; fields?: Record<string, string> } }
 
-// Server gratis mati setelah 15 menit tanpa pengunjung, dan butuh sekitar satu
-// menit untuk menyala lagi.
-const SLEEPS_AFTER = 14 * 60_000
+// Di paket gratis, server tidur setelah beberapa menit tanpa pengunjung dan butuh
+// waktu untuk menyala lagi.
+const SLEEPS_AFTER = 5 * 60_000
 let lastAnswer = -Infinity
 
 /** Benar kalau server belum menjawab apa pun belakangan ini, jadi mungkin sedang mati. */

@@ -35,7 +35,7 @@ Buka **Ringkasan**. Semua yang perlu ditangani tampil di sana.
 
 ## Yang perlu diingat
 
-- Kalau website lama terbuka saat pertama kali, tunggu sekitar satu menit. Servernya sedang dinyalakan.
+- Kalau website lama terbuka saat pertama kali, biarkan terbuka sebentar. Servernya sedang dinyalakan.
 - Jangan membagikan password, termasuk ke penyewa.
 - Data dan foto bukti bayar milik penyewa bersifat pribadi. Jangan disebarkan.
 - Lupa password atau ada yang aneh, hubungi Farel atau Ardhi.
