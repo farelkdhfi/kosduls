@@ -1,4 +1,5 @@
 import { ButtonLink } from '../components/ButtonLink'
+import { Logo } from '../components/Logo'
 import { PageTitle } from '../components/PageTitle'
 
 export function NotFoundPage() {
@@ -12,10 +13,22 @@ export function NotFoundPage() {
   )
 }
 
+/** Tampil sebentar saat halaman pertama masih diunduh. */
+export function LoadingPage() {
+  return (
+    <main className="shell pt-6">
+      <Logo />
+      <p role="status" className="mt-10 text-muted">
+        Memuat...
+      </p>
+    </main>
+  )
+}
+
 export function CrashPage() {
   return (
     <main className="shell pt-16">
-      <PageTitle title="Halaman gagal ditampilkan">Muat ulang halaman ini. Kalau masih gagal, kembali ke beranda.</PageTitle>
+      <PageTitle title="Halaman gagal ditampilkan">Periksa koneksi internet, lalu muat ulang halaman ini.</PageTitle>
       <button
         type="button"
         onClick={() => location.reload()}

@@ -77,7 +77,10 @@ export function SearchPage() {
           </div>
         </aside>
 
-        <section aria-label="Hasil pencarian" className="min-w-0">
+        <section aria-labelledby="hasil" className="min-w-0">
+          <h2 id="hasil" className="sr-only">
+            Hasil pencarian
+          </h2>
           <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <p role="status" className="font-semibold">
               {data && !error && `${data.meta.total} hunian`}

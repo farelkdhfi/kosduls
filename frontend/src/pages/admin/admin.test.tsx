@@ -65,7 +65,7 @@ const open = (path: string) => {
 it('menambah properti mengirim data lengkap lalu membuka halamannya', async () => {
   handlers['POST /admin/properties'] = () => ok({ id: 1 }, 201)
   const router = open('/admin/properti/baru')
-  await userEvent.type(screen.getByLabelText('Nama'), 'Kos Melati')
+  await userEvent.type(await screen.findByLabelText('Nama'), 'Kos Melati')
   await userEvent.type(screen.getByLabelText('Alamat'), 'Jl. A')
   await userEvent.type(screen.getByLabelText('Kota atau kabupaten'), 'Tasikmalaya')
   await userEvent.type(screen.getByLabelText('Peraturan'), 'Tamu lapor{Enter}Tidak merokok')

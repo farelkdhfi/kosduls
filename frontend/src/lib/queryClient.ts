@@ -14,7 +14,11 @@ export function createQueryClient() {
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
     defaultOptions: {
+      // Bawaannya, permintaan ditahan tanpa pesan selama internet putus. Lebih
+      // baik langsung gagal, supaya pengunjung tahu apa yang terjadi.
+      mutations: { networkMode: 'always' },
       queries: {
+        networkMode: 'always',
         staleTime: 60_000,
         // Kesalahan 4xx tidak akan sembuh dengan mencoba lagi.
         retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),

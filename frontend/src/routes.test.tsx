@@ -30,9 +30,9 @@ it.each<[string, Role | undefined]>([
   ...publicNav.map((item): [string, undefined] => [item.to, undefined]),
   ...adminNav.map((item): [string, Role] => [item.to, 'owner']),
   ...tenantNav.map((item): [string, Role] => [item.to, 'tenant']),
-])('menu %s mengarah ke halaman yang ada', (path, role) => {
+])('menu %s mengarah ke halaman yang ada', async (path, role) => {
   open(path, role)
-  expect(screen.getByRole('heading', { level: 1 }).textContent).not.toBe('Halaman tidak ditemukan')
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).not.toBe('Halaman tidak ditemukan')
 })
 
 it('alamat yang salah menampilkan jalan kembali', () => {
