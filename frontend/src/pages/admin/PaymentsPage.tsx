@@ -1,47 +1,52 @@
 import { useSearchParams } from 'react-router'
 import { AdminState, Card } from '../../components/AdminState'
 import { BillingBadge } from '../../components/BillingBadge'
+import { AcceptPaymentDialog, RejectPaymentDialog } from '../../components/BillingDialogs'
 import { ChoiceGroup } from '../../components/ChoiceGroup'
-import { DialogActions, DialogButton } from '../../components/DialogButton'
-import { FormError, TextArea } from '../../components/form'
 import { PageTitle } from '../../components/PageTitle'
 import { Pagination } from '../../components/Pagination'
-import { fieldErrors } from '../../lib/api'
-import { paymentStatusLabel, proofUrl, receiptUrl, useAcceptPayment, usePayments, useRejectPayment, type Payment } from '../../lib/billing'
+import { invoiceTitle, methodLabel, paymentStatusLabel, proofUrl, receiptUrl, usePayments, type Payment } from '../../lib/billing'
 import { formatRupiah } from '../../lib/catalog'
-import { formatDate, formatMoment, formatPeriod } from '../../lib/dates'
+import { formatDate, formatMoment } from '../../lib/dates'
 
 const filters = [...Object.entries(paymentStatusLabel).map(([value, label]) => ({ value, label })), { value: 'semua', label: 'Semua' }]
+const types = [
+  { value: '', label: 'Kos dan kontrakan' },
+  { value: 'kos', label: 'Kos' },
+  { value: 'kontrakan', label: 'Kontrakan' },
+]
 
 export function PaymentsPage() {
   const [params, setParams] = useSearchParams()
   const status = filters.find((f) => f.value === params.get('status'))?.value ?? 'menunggu'
+  const type = types.find((t) => t.value === params.get('jenis'))?.value ?? ''
   const page = Math.max(1, Number.parseInt(params.get('hal') ?? '1') || 1)
-  const { data, error, refetch } = usePayments(status === 'semua' ? '' : status, page)
+  const { data, error, refetch } = usePayments(status === 'semua' ? '' : status, type, page)
   if (!data) return <AdminState title="Bukti bayar" error={error} onRetry={() => void refetch()} />
+  const go = (next: Record<string, string>) => setParams(Object.entries({ status, jenis: type, ...next }).filter(([, v]) => v))
 
   return (
     <div className="max-w-4xl">
       <PageTitle title="Bukti bayar">Cocokkan dengan mutasi rekening sebelum menerima.</PageTitle>
-      <div className="mt-8">
-        <ChoiceGroup legend="Status" hideLegend name="status" value={status} options={filters} onChange={(value) => setParams({ status: value })} />
+      <div className="mt-8 flex flex-wrap justify-between gap-4">
+        <ChoiceGroup legend="Status" hideLegend name="status" value={status} options={filters} onChange={(value) => go({ status: value })} />
+        <ChoiceGroup legend="Jenis" hideLegend name="jenis" value={type} options={types} onChange={(value) => go({ jenis: value })} />
       </div>
       <div className="mt-6 grid gap-4">
         {data.data.length === 0 ? (
           <Card>
-            <p className="text-muted">{status === 'menunggu' ? 'Tidak ada bukti yang perlu diperiksa.' : 'Tidak ada pembayaran dengan status ini.'}</p>
+            <p className="text-muted">{status === 'menunggu' ? 'Tidak ada bukti yang perlu diperiksa.' : 'Tidak ada pembayaran yang cocok dengan pilihan ini.'}</p>
           </Card>
         ) : (
           data.data.map((payment) => <PaymentCard key={payment.id} payment={payment} />)
         )}
       </div>
-      <Pagination page={page} pages={Math.ceil(data.meta.total / data.meta.per_page)} onChange={(hal) => setParams({ status, hal: String(hal) })} />
+      <Pagination page={page} pages={Math.ceil(data.meta.total / data.meta.per_page)} onChange={(hal) => go({ hal: String(hal) })} />
     </div>
   )
 }
 
 function PaymentCard({ payment: p }: { payment: Payment }) {
-  const accept = useAcceptPayment(p.id)
   return (
     <article className="flex flex-col gap-6 rounded-card bg-white p-6 sm:flex-row">
       {p.has_proof && (
@@ -61,62 +66,21 @@ function PaymentCard({ payment: p }: { payment: Payment }) {
         </div>
         <p className="mt-4 text-xl font-semibold tracking-tight">{formatRupiah(p.amount)}</p>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Untuk {formatPeriod(p.period)}. {p.method === 'tunai' ? 'Tunai' : 'Transfer'} tanggal {formatDate(p.paid_on)}, dicatat {formatMoment(p.created_at)}.
+          Untuk {invoiceTitle(p)}, tagihannya {formatRupiah(p.invoice_amount)}
+          {p.remaining > 0 && ` dengan sisa ${formatRupiah(p.remaining)}`}. {methodLabel[p.method]} tanggal {formatDate(p.paid_on)}, dicatat {formatMoment(p.created_at)}.
         </p>
+        {p.note && <p className="mt-3 text-sm">Catatan: {p.note}</p>}
         {p.reject_reason && p.status === 'ditolak' && <p className="mt-3 text-sm">Alasan ditolak: {p.reject_reason}</p>}
-        <div className="mt-5 flex flex-wrap gap-2">
-          {p.status === 'menunggu' && (
-            <>
-              <button
-                type="button"
-                disabled={accept.isPending}
-                onClick={() => accept.mutate()}
-                className="min-h-11 rounded-control bg-ink px-5 text-sm font-semibold text-white transition-colors enabled:hover:bg-ink/85 disabled:opacity-60"
-              >
-                {accept.isPending ? 'Tunggu sebentar...' : 'Uang sudah masuk'}
-              </button>
-              <RejectDialog payment={p} label="Tolak" />
-            </>
-          )}
+        <div className="mt-5 flex flex-wrap gap-2 empty:hidden">
+          {p.status === 'menunggu' && <AcceptPaymentDialog payment={p} />}
           {p.status === 'diterima' && (
-            <>
-              <a href={receiptUrl(p.id)} className="flex min-h-11 items-center rounded-control bg-surface px-4 text-sm font-semibold transition-colors hover:bg-line">
-                Unduh kwitansi
-              </a>
-              <RejectDialog payment={p} label="Batalkan pembayaran" />
-            </>
+            <a href={receiptUrl(p.id)} className="flex min-h-11 items-center rounded-control bg-surface px-4 text-sm font-semibold transition-colors hover:bg-line">
+              Unduh kwitansi
+            </a>
           )}
-        </div>
-        <div className="mt-3">
-          <FormError error={accept.error} />
+          {p.status !== 'ditolak' && <RejectPaymentDialog payment={p} />}
         </div>
       </div>
     </article>
-  )
-}
-
-function RejectDialog({ payment, label }: { payment: Payment; label: string }) {
-  const reject = useRejectPayment(payment.id)
-  return (
-    <DialogButton label={label} title={`${label} ${formatRupiah(payment.amount)}?`} look="danger">
-      {(close) => (
-        <form
-          noValidate
-          className="grid gap-6"
-          onSubmit={(e) => {
-            e.preventDefault()
-            reject.mutate(String(new FormData(e.currentTarget).get('reason')), { onSuccess: close })
-          }}
-        >
-          <p className="leading-relaxed text-muted">
-            {payment.tenant_name} melihat alasan ini dan bisa mengirim bukti lagi.
-            {payment.status === 'diterima' && ' Kwitansi yang sudah terbit tidak bisa diunduh lagi.'}
-          </p>
-          <TextArea label="Alasan" name="reason" rows={3} maxLength={300} hint="Misalnya jumlahnya kurang atau fotonya buram." error={fieldErrors(reject.error).reason} />
-          <FormError error={reject.error} />
-          <DialogActions close={close} pending={reject.isPending} action={label} danger />
-        </form>
-      )}
-    </DialogButton>
   )
 }

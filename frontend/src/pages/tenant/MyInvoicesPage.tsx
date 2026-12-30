@@ -3,13 +3,16 @@ import { useState } from 'react'
 import { AdminState, Card } from '../../components/AdminState'
 import { BillingBadge } from '../../components/BillingBadge'
 import { DialogActions, DialogButton } from '../../components/DialogButton'
-import { FormError, TextField } from '../../components/form'
+import { FormError, MoneyField, TextField } from '../../components/form'
+import { InvoiceAmount } from '../../components/InvoiceAmount'
 import { PageTitle } from '../../components/PageTitle'
+import { PaymentHistory } from '../../components/PaymentHistory'
 import { fieldErrors } from '../../lib/api'
-import { proofUrl, receiptUrl, useMyInvoices, usePaymentInfo, useSendProof, type TenantInvoice } from '../../lib/billing'
+import { invoiceTitle, isOpen, useMyInvoices, usePaymentInfo, useSendProof, type Invoice } from '../../lib/billing'
 import { formatRupiah } from '../../lib/catalog'
-import { addMonths, formatDate, formatPeriod, today } from '../../lib/dates'
+import { addMonths, today } from '../../lib/dates'
 import { shrinkImage } from '../../lib/image'
+import { readNumber } from '../../lib/numbers'
 import { whatsAppLink } from '../../lib/site'
 
 export function MyInvoicesPage() {
@@ -70,50 +73,39 @@ function TransferInfo() {
   )
 }
 
-function InvoiceCard({ invoice: v }: { invoice: TenantInvoice }) {
+function InvoiceCard({ invoice: v }: { invoice: Invoice }) {
   const latest = v.payments[0]
-  const open = v.status === 'belum_bayar' || v.status === 'telat'
-  const accepted = v.payments.find((p) => p.status === 'diterima')
+  const open = isOpen(v)
 
   return (
     <article className="rounded-card bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{formatPeriod(v.period)}</h2>
+          <h2 className="text-lg font-semibold">{invoiceTitle(v)}</h2>
           <p className="mt-1 text-sm text-muted">
             {v.unit_name}, {v.property_name}
           </p>
         </div>
         <BillingBadge status={v.status} />
       </div>
-      <p className="mt-4 text-2xl font-semibold tracking-tight">{formatRupiah(v.amount)}</p>
-      <p className="mt-1 text-sm text-muted">
-        {accepted ? `Dibayar ${formatDate(accepted.paid_on)}` : `Jatuh tempo ${formatDate(v.due_date)}`}
-      </p>
+      <InvoiceAmount invoice={v} />
       {open && latest?.status === 'ditolak' && (
         <p className="mt-4 rounded-control bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
           Bukti terakhir ditolak. Alasannya: {latest.reject_reason}
         </p>
       )}
       {v.status === 'menunggu' && <p className="mt-4 text-sm leading-relaxed text-muted">Bukti sudah terkirim. Status berubah setelah pemilik memeriksanya.</p>}
-      <div className="mt-5 flex flex-wrap gap-2">
-        {open && <ProofDialog invoice={v} />}
-        {v.status === 'menunggu' && latest?.has_proof && (
-          <a href={proofUrl(latest.id)} target="_blank" rel="noreferrer" className="flex min-h-11 items-center rounded-control bg-surface px-4 text-sm font-semibold hover:bg-line">
-            Lihat bukti
-          </a>
-        )}
-        {accepted && (
-          <a href={receiptUrl(accepted.id)} className="flex min-h-11 items-center rounded-control bg-surface px-4 text-sm font-semibold hover:bg-line">
-            Unduh kwitansi
-          </a>
-        )}
-      </div>
+      <PaymentHistory payments={v.payments.filter((p) => p.status !== 'ditolak')} />
+      {open && (
+        <div className="mt-5">
+          <ProofDialog invoice={v} />
+        </div>
+      )}
     </article>
   )
 }
 
-function ProofDialog({ invoice }: { invoice: TenantInvoice }) {
+function ProofDialog({ invoice }: { invoice: Invoice }) {
   const send = useSendProof(invoice.id)
   const [file, setFile] = useState<File | null>(null)
   const [missing, setMissing] = useState(false)
@@ -121,19 +113,29 @@ function ProofDialog({ invoice }: { invoice: TenantInvoice }) {
   const max = today()
 
   return (
-    <DialogButton label="Kirim bukti bayar" title={`Bukti bayar ${formatPeriod(invoice.period)}`} look="primary">
+    <DialogButton label="Kirim bukti bayar" title={`Bukti bayar ${invoiceTitle(invoice)}`} look="primary">
       {(close) => (
         <form
           noValidate
           className="grid gap-6"
           onSubmit={(e) => {
             e.preventDefault()
-            const paidOn = String(new FormData(e.currentTarget).get('paid_on'))
+            const form = new FormData(e.currentTarget)
+            const paidOn = String(form.get('paid_on'))
+            const amount = readNumber(form.get('amount')) ?? 0
             setMissing(!file)
-            if (file) void shrinkImage(file).then((proof) => send.mutate({ proof, paidOn }, { onSuccess: close }))
+            if (file) void shrinkImage(file).then((proof) => send.mutate({ proof, paidOn, amount }, { onSuccess: close }))
           }}
         >
-          <p className="leading-relaxed text-muted">Pastikan jumlah {formatRupiah(invoice.amount)}, tanggal, dan nama penerima terlihat jelas.</p>
+          <p className="leading-relaxed text-muted">Pastikan jumlah, tanggal, dan nama penerima terlihat jelas di fotonya.</p>
+          <MoneyField
+            key={invoice.remaining}
+            label="Jumlah yang ditransfer (Rp)"
+            name="amount"
+            defaultValue={invoice.remaining}
+            hint={`Sisa tagihan ${formatRupiah(invoice.remaining)}. Boleh dibayar sebagian.`}
+            error={errors.amount}
+          />
           <TextField
             label="Foto atau tangkapan layar"
             type="file"
