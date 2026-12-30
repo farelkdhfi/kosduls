@@ -9,5 +9,5 @@ export default defineConfig({
     // dikerjakan worker/index.ts. Browser selalu melihat satu domain.
     proxy: { '/api': 'http://localhost:8080' },
   },
-  test: { environment: 'jsdom' },
+  test: { environment: 'jsdom', setupFiles: './src/test-setup.ts' },
 })

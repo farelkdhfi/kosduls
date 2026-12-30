@@ -4,8 +4,11 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { createQueryClient } from './lib/queryClient'
+import { reloadAfterDeploy } from './lib/reload'
 import { routes } from './routes'
 import './styles/index.css'
+
+window.addEventListener('vite:preloadError', reloadAfterDeploy)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

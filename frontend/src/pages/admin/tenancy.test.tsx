@@ -93,7 +93,7 @@ it('permintaan yang diterima bisa langsung dijadikan penyewa', async () => {
   expect(calls[0].body).toEqual({ status: 'diterima', owner_note: 'Jam 4' })
 
   await userEvent.click(await screen.findByRole('link', { name: 'Jadikan penyewa' }))
-  expect((screen.getByLabelText('Nama') as HTMLInputElement).value).toBe('Sari')
+  expect(((await screen.findByLabelText('Nama')) as HTMLInputElement).value).toBe('Sari')
   await userEvent.type(screen.getByLabelText('Email'), 'sari@contoh.id')
   await userEvent.click(screen.getByRole('button', { name: 'Tambah penyewa' }))
   expect(await screen.findByText('abcd-efgh-jkmn')).toBeTruthy()

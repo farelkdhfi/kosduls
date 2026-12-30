@@ -4,35 +4,24 @@ import { AccountLayout } from './layouts/AccountLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { adminNav, tenantNav } from './lib/navigation'
 import { AccountPage } from './pages/AccountPage'
-import { ActivityPage } from './pages/admin/ActivityPage'
-import { ComplaintsPage } from './pages/admin/ComplaintsPage'
-import { ExpensesPage } from './pages/admin/ExpensesPage'
-import { InquiriesPage } from './pages/admin/InquiriesPage'
-import { InvoicesPage } from './pages/admin/InvoicesPage'
-import { NewTenantPage } from './pages/admin/NewTenantPage'
-import { PaymentsPage } from './pages/admin/PaymentsPage'
-import { PropertiesPage } from './pages/admin/PropertiesPage'
-import { PropertyFormPage } from './pages/admin/PropertyFormPage'
-import { PropertyPage } from './pages/admin/PropertyPage'
-import { ReportsPage } from './pages/admin/ReportsPage'
-import { SettingsPage } from './pages/admin/SettingsPage'
-import { SummaryPage } from './pages/admin/SummaryPage'
-import { TenantPage } from './pages/admin/TenantPage'
-import { TenantsPage } from './pages/admin/TenantsPage'
-import { UnitFormPage } from './pages/admin/UnitFormPage'
-import { CrashPage, NotFoundPage } from './pages/ErrorPages'
+import { CrashPage, LoadingPage, NotFoundPage } from './pages/ErrorPages'
 import { FaqPage } from './pages/FaqPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
-import { MyComplaintsPage } from './pages/tenant/MyComplaintsPage'
-import { MyHomePage } from './pages/tenant/MyHomePage'
-import { MyInvoicesPage } from './pages/tenant/MyInvoicesPage'
 import { SearchPage } from './pages/SearchPage'
 import { UnitPage } from './pages/UnitPage'
+
+// Kode halaman pemilik dan penyewa baru diunduh saat dibuka, jadi pengunjung
+// biasa tidak ikut mengunduhnya.
+type AdminPages = typeof import('./pages/admin')
+type TenantPages = typeof import('./pages/tenant')
+const admin = (name: keyof AdminPages) => async () => ({ Component: (await import('./pages/admin'))[name] })
+const tenant = (name: keyof TenantPages) => async () => ({ Component: (await import('./pages/tenant'))[name] })
 
 export const routes: RouteObject[] = [
   {
     errorElement: <CrashPage />,
+    hydrateFallbackElement: <LoadingPage />,
     children: [
       {
         element: <PublicLayout />,
@@ -54,24 +43,24 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { path: 'akun', element: <AccountPage /> },
-          { index: true, element: <SummaryPage /> },
-          { path: 'properti', element: <PropertiesPage /> },
-          { path: 'properti/baru', element: <PropertyFormPage /> },
-          { path: 'properti/:propertyId', element: <PropertyPage /> },
-          { path: 'properti/:propertyId/ubah', element: <PropertyFormPage /> },
-          { path: 'properti/:propertyId/unit/baru', element: <UnitFormPage /> },
-          { path: 'properti/:propertyId/unit/:unitId', element: <UnitFormPage /> },
-          { path: 'permintaan', element: <InquiriesPage /> },
-          { path: 'penyewa', element: <TenantsPage /> },
-          { path: 'penyewa/baru', element: <NewTenantPage /> },
-          { path: 'penyewa/:tenantId', element: <TenantPage /> },
-          { path: 'pengaturan', element: <SettingsPage /> },
-          { path: 'tagihan', element: <InvoicesPage /> },
-          { path: 'pembayaran', element: <PaymentsPage /> },
-          { path: 'keluhan', element: <ComplaintsPage /> },
-          { path: 'pengeluaran', element: <ExpensesPage /> },
-          { path: 'laporan', element: <ReportsPage /> },
-          { path: 'aktivitas', element: <ActivityPage /> },
+          { index: true, lazy: admin('SummaryPage') },
+          { path: 'properti', lazy: admin('PropertiesPage') },
+          { path: 'properti/baru', lazy: admin('PropertyFormPage') },
+          { path: 'properti/:propertyId', lazy: admin('PropertyPage') },
+          { path: 'properti/:propertyId/ubah', lazy: admin('PropertyFormPage') },
+          { path: 'properti/:propertyId/unit/baru', lazy: admin('UnitFormPage') },
+          { path: 'properti/:propertyId/unit/:unitId', lazy: admin('UnitFormPage') },
+          { path: 'permintaan', lazy: admin('InquiriesPage') },
+          { path: 'penyewa', lazy: admin('TenantsPage') },
+          { path: 'penyewa/baru', lazy: admin('NewTenantPage') },
+          { path: 'penyewa/:tenantId', lazy: admin('TenantPage') },
+          { path: 'pengaturan', lazy: admin('SettingsPage') },
+          { path: 'tagihan', lazy: admin('InvoicesPage') },
+          { path: 'pembayaran', lazy: admin('PaymentsPage') },
+          { path: 'keluhan', lazy: admin('ComplaintsPage') },
+          { path: 'pengeluaran', lazy: admin('ExpensesPage') },
+          { path: 'laporan', lazy: admin('ReportsPage') },
+          { path: 'aktivitas', lazy: admin('ActivityPage') },
         ],
       },
       {
@@ -83,9 +72,9 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { path: 'akun', element: <AccountPage /> },
-          { index: true, element: <MyHomePage /> },
-          { path: 'tagihan', element: <MyInvoicesPage /> },
-          { path: 'keluhan', element: <MyComplaintsPage /> },
+          { index: true, lazy: tenant('MyHomePage') },
+          { path: 'tagihan', lazy: tenant('MyInvoicesPage') },
+          { path: 'keluhan', lazy: tenant('MyComplaintsPage') },
         ],
       },
     ],
