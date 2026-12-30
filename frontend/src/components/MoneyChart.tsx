@@ -82,7 +82,7 @@ export function MoneyTable({ months }: { months: MonthTotal[] }) {
   const sum = (key: 'income' | 'expenses') => months.reduce((total, m) => total + m[key], 0)
   const cell = 'py-3 pl-4 text-right whitespace-nowrap tabular-nums'
   return (
-    <div className="overflow-x-auto">
+    <div role="region" aria-label="Tabel uang masuk dan keluar" tabIndex={0} className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-muted">
           <tr className="border-b border-line">
