@@ -46,6 +46,10 @@ Tidak ada halaman pendaftaran. Akun dibuat dari terminal, di folder `backend`:
 
 Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file migrasi yang sudah masuk `main`. Setelah mengubah `queries/`, pasang sqlc (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0`), lalu jalankan `sqlc generate` di folder `backend`.
 
+## Rilis
+
+Langkah rilis, pembaruan, dan cadangan database ada di [docs/rilis.md](docs/rilis.md). Panduan untuk pemilik kos ada di [docs/panduan-pemilik.md](docs/panduan-pemilik.md).
+
 ## Keputusan teknis
 
 - **Satu domain untuk website dan API.** Worker di Cloudflare meneruskan `/api/*` ke backend. Cookie login jadi lebih sederhana dan tidak perlu CORS.
