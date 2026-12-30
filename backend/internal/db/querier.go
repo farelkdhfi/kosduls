@@ -45,6 +45,7 @@ type Querier interface {
 	DeletePhoto(ctx context.Context, id int64) (string, error)
 	DeleteProperty(ctx context.Context, id int64) (int64, error)
 	DeleteSession(ctx context.Context, tokenHash []byte) error
+	DeleteSiteImage(ctx context.Context, slot string) (string, error)
 	DeleteUnit(ctx context.Context, id int64) (int64, error)
 	EndLease(ctx context.Context, arg EndLeaseParams) (int64, error)
 	// Membuat tagihan sewa yang sudah waktunya muncul. Aman dijalankan berkali-kali,
@@ -90,6 +91,7 @@ type Querier interface {
 	// Semua foto properti beserta foto unit-unitnya.
 	ListPropertyPhotos(ctx context.Context, propertyID int64) ([]ListPropertyPhotosRow, error)
 	ListPropertyUnits(ctx context.Context, propertyID int64) ([]ListPropertyUnitsRow, error)
+	ListSiteImages(ctx context.Context) ([]ListSiteImagesRow, error)
 	ListTenantActiveLeases(ctx context.Context, tenantID int64) ([]ListTenantActiveLeasesRow, error)
 	ListTenantComplaints(ctx context.Context, tenantID int64) ([]ListTenantComplaintsRow, error)
 	ListTenantInvoices(ctx context.Context, tenantID int64) ([]InvoiceOverview, error)
@@ -100,11 +102,14 @@ type Querier interface {
 	// jatuh tempo.
 	ListUnitsOverview(ctx context.Context) ([]ListUnitsOverviewRow, error)
 	LogActivity(ctx context.Context, arg LogActivityParams) error
+	PhotoExists(ctx context.Context, id int64) (bool, error)
 	// Pembayaran yang dicatat pemilik langsung dianggap diterima.
 	RecordPayment(ctx context.Context, arg RecordPaymentParams) (int64, error)
 	// Berlaku juga untuk pembayaran yang telanjur diterima. Nomor kwitansinya
 	// tetap tersimpan sebagai jejak, tapi kwitansinya tidak bisa diunduh lagi.
 	RejectPayment(ctx context.Context, arg RejectPaymentParams) (int64, error)
+	// Urutannya tetap, jadi foto sampul tetap menjadi sampul. Menjawab file yang lama.
+	ReplacePhoto(ctx context.Context, arg ReplacePhotoParams) (string, error)
 	// Pemasukan dihitung di tanggal uangnya diterima, pengeluaran di tanggal uangnya
 	// keluar, dan tagihan di tanggal jatuh temponya. Pengeluaran tanpa properti masuk
 	// ke kelompok "umum".
@@ -113,6 +118,8 @@ type Querier interface {
 	ReportExpenses(ctx context.Context, arg ReportExpensesParams) ([]ReportExpensesRow, error)
 	ReportInvoices(ctx context.Context, arg ReportInvoicesParams) ([]ReportInvoicesRow, error)
 	ReportPayments(ctx context.Context, arg ReportPaymentsParams) ([]ReportPaymentsRow, error)
+	// Menjawab file yang lama, atau kosong kalau sebelumnya memakai ilustrasi.
+	SaveSiteImage(ctx context.Context, arg SaveSiteImageParams) (string, error)
 	// Foto sampul adalah foto dengan urutan terkecil.
 	SetCoverPhoto(ctx context.Context, id int64) (int64, error)
 	SetInvoiceCancelled(ctx context.Context, arg SetInvoiceCancelledParams) (int64, error)

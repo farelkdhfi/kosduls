@@ -86,6 +86,10 @@ func TestURLs(t *testing.T) {
 	if got := c.PhotoURL("kosduls/abc"); got != want {
 		t.Errorf("%s, seharusnya %s", got, want)
 	}
+	want = "https://res.cloudinary.com/demo/image/upload/c_fill,g_auto,ar_4:5,w_1200/f_auto,q_auto/kosduls/abc"
+	if got := c.FillURL("kosduls/abc", "4:5", 1200); got != want {
+		t.Errorf("%s, seharusnya %s", got, want)
+	}
 }
 
 func TestPrivateImages(t *testing.T) {

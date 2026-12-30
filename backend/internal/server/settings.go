@@ -21,7 +21,12 @@ func (s *Server) getSite(c *gin.Context) {
 		s.internalError(c, "ambil pengaturan", err)
 		return
 	}
-	respondData(c, http.StatusOK, gin.H{"whatsapp": set.Whatsapp})
+	images, err := s.siteImageURLs(c)
+	if err != nil {
+		s.internalError(c, "ambil gambar beranda", err)
+		return
+	}
+	respondData(c, http.StatusOK, gin.H{"whatsapp": set.Whatsapp, "images": images})
 }
 
 func (s *Server) getSettings(c *gin.Context) {

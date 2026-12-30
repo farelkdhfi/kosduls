@@ -28,6 +28,8 @@ type PhotoStore interface {
 	Delete(ctx context.Context, publicID string) error
 	CardURL(publicID string) string
 	PhotoURL(publicID string) string
+	// FillURL memotong gambar ke rasio tetap, misalnya "4:5".
+	FillURL(publicID, ratio string, width int) string
 
 	// Untuk bukti bayar, yang tidak boleh punya alamat publik.
 	UploadPrivate(ctx context.Context, image []byte) (publicID string, err error)
@@ -52,8 +54,7 @@ func (s *Server) uploadPhoto(c *gin.Context, entity string, count func(context.C
 	if !ok {
 		return
 	}
-	if s.photos == nil {
-		respondError(c, http.StatusServiceUnavailable, "photos_unavailable", "Penyimpanan foto belum diatur di server.")
+	if !s.photosReady(c) {
 		return
 	}
 	ctx := c.Request.Context()
@@ -73,15 +74,10 @@ func (s *Server) uploadPhoto(c *gin.Context, entity string, count func(context.C
 		return
 	}
 
-	image, ok := s.readImage(c, "photo")
+	publicID, ok := s.storePhoto(c)
 	if !ok {
 		return
 	}
-	publicID, err := s.photos.Upload(ctx, image)
-	if s.uploadFailed(c, "photo", err) {
-		return
-	}
-
 	params := row(id)
 	params.PublicID = publicID
 	photoID, err := s.queries.AddPhoto(ctx, params)
@@ -93,6 +89,67 @@ func (s *Server) uploadPhoto(c *gin.Context, entity string, count func(context.C
 	}
 	s.logActivity(c, "add_photo", entity, id, "")
 	respondData(c, http.StatusCreated, adminPhotoJSON{ID: photoID, URL: s.photos.PhotoURL(publicID)})
+}
+
+// replacePhoto mengganti gambar tanpa mengubah urutannya.
+func (s *Server) replacePhoto(c *gin.Context) {
+	id, ok := pathID(c)
+	if !ok || !s.photosReady(c) {
+		return
+	}
+	ctx := c.Request.Context()
+	// Diperiksa sebelum mengunggah, supaya tidak ada file yang sia-sia.
+	exists, err := s.queries.PhotoExists(ctx, id)
+	if err != nil {
+		s.internalError(c, "cari foto", err)
+		return
+	}
+	if !exists {
+		respondPhotoNotFound(c)
+		return
+	}
+	publicID, ok := s.storePhoto(c)
+	if !ok {
+		return
+	}
+	old, err := s.queries.ReplacePhoto(ctx, db.ReplacePhotoParams{ID: id, PublicID: publicID})
+	if err != nil {
+		s.removeFile(c, publicID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			respondPhotoNotFound(c)
+			return
+		}
+		s.internalError(c, "ganti foto", err)
+		return
+	}
+	s.removeFile(c, old)
+	s.logActivity(c, "update", "photo", id, "")
+	respondData(c, http.StatusOK, adminPhotoJSON{ID: id, URL: s.photos.PhotoURL(publicID)})
+}
+
+func (s *Server) photosReady(c *gin.Context) bool {
+	if s.photos == nil {
+		respondError(c, http.StatusServiceUnavailable, "photos_unavailable", "Penyimpanan foto belum diatur di server.")
+		return false
+	}
+	return true
+}
+
+// storePhoto membaca kolom "photo" dan menyimpannya sebagai gambar publik.
+func (s *Server) storePhoto(c *gin.Context) (string, bool) {
+	image, ok := s.readImage(c, "photo")
+	if !ok {
+		return "", false
+	}
+	publicID, err := s.photos.Upload(c.Request.Context(), image)
+	if s.uploadFailed(c, "photo", err) {
+		return "", false
+	}
+	return publicID, true
+}
+
+func respondPhotoNotFound(c *gin.Context) {
+	respondError(c, http.StatusNotFound, "photo_not_found", "Foto ini sudah tidak ada.")
 }
 
 func (s *Server) uploadFailed(c *gin.Context, field string, err error) bool {
@@ -158,7 +215,7 @@ func (s *Server) setCoverPhoto(c *gin.Context) {
 		return
 	}
 	if n == 0 {
-		respondError(c, http.StatusNotFound, "photo_not_found", "Foto ini sudah tidak ada.")
+		respondPhotoNotFound(c)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -171,7 +228,7 @@ func (s *Server) deletePhoto(c *gin.Context) {
 	}
 	publicID, err := s.queries.DeletePhoto(c.Request.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		respondError(c, http.StatusNotFound, "photo_not_found", "Foto ini sudah tidak ada.")
+		respondPhotoNotFound(c)
 		return
 	}
 	if err != nil {

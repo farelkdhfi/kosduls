@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteSiteImage = `-- name: DeleteSiteImage :one
+DELETE FROM site_images WHERE slot = $1 RETURNING public_id
+`
+
+func (q *Queries) DeleteSiteImage(ctx context.Context, slot string) (string, error) {
+	row := q.db.QueryRow(ctx, deleteSiteImage, slot)
+	var public_id string
+	err := row.Scan(&public_id)
+	return public_id, err
+}
+
 const getSettings = `-- name: GetSettings :one
 SELECT id, whatsapp, default_due_day, default_deposit, updated_at, bank_name, bank_account_number, bank_account_name, invoice_lead_days FROM settings
 `
@@ -30,6 +41,55 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.InvoiceLeadDays,
 	)
 	return i, err
+}
+
+const listSiteImages = `-- name: ListSiteImages :many
+SELECT slot, public_id FROM site_images
+`
+
+type ListSiteImagesRow struct {
+	Slot     string `json:"slot"`
+	PublicID string `json:"public_id"`
+}
+
+func (q *Queries) ListSiteImages(ctx context.Context) ([]ListSiteImagesRow, error) {
+	rows, err := q.db.Query(ctx, listSiteImages)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSiteImagesRow{}
+	for rows.Next() {
+		var i ListSiteImagesRow
+		if err := rows.Scan(&i.Slot, &i.PublicID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const saveSiteImage = `-- name: SaveSiteImage :one
+WITH old AS (SELECT s.public_id FROM site_images s WHERE s.slot = $1)
+INSERT INTO site_images (slot, public_id) VALUES ($1, $2)
+ON CONFLICT (slot) DO UPDATE SET public_id = excluded.public_id, updated_at = now()
+RETURNING coalesce((SELECT old.public_id FROM old), '')::text AS old_public_id
+`
+
+type SaveSiteImageParams struct {
+	Slot     string `json:"slot"`
+	PublicID string `json:"public_id"`
+}
+
+// Menjawab file yang lama, atau kosong kalau sebelumnya memakai ilustrasi.
+func (q *Queries) SaveSiteImage(ctx context.Context, arg SaveSiteImageParams) (string, error) {
+	row := q.db.QueryRow(ctx, saveSiteImage, arg.Slot, arg.PublicID)
+	var old_public_id string
+	err := row.Scan(&old_public_id)
+	return old_public_id, err
 }
 
 const updateSettings = `-- name: UpdateSettings :exec

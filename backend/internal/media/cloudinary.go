@@ -135,6 +135,11 @@ func (c *Cloudinary) PhotoURL(publicID string) string {
 	return c.deliver(publicID, "c_limit,w_1600/f_auto,q_auto")
 }
 
+// FillURL selalu menghasilkan rasio yang diminta, walau file aslinya berbeda.
+func (c *Cloudinary) FillURL(publicID, ratio string, width int) string {
+	return c.deliver(publicID, fmt.Sprintf("c_fill,g_auto,ar_%s,w_%d/f_auto,q_auto", ratio, width))
+}
+
 func (c *Cloudinary) deliver(publicID, transformation string) string {
 	return "https://res.cloudinary.com/" + url.PathEscape(c.cloudName) + "/image/upload/" + transformation + "/" + publicID
 }

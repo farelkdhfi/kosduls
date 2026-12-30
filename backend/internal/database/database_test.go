@@ -135,6 +135,8 @@ func TestBusinessRules(t *testing.T) {
 		{name: "bukti kedua saat yang pertama masih menunggu", constraint: "payments_one_pending_per_invoice",
 			before: func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, proof, "bukti-1"); return err },
 			sql:    proof, args: []any{"bukti-2"}},
+		{name: "tempat gambar yang tidak dikenal", constraint: "site_images_known_slot",
+			sql: `INSERT INTO site_images (slot, public_id) VALUES ('logo', 'x')`},
 		{name: "email sama beda huruf besar", constraint: "users_email_unique",
 			sql: `INSERT INTO users (role, name, email, password_hash) VALUES ('tenant', 'Lain', 'T@Example.com', 'x')`},
 	}

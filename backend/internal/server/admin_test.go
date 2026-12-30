@@ -100,6 +100,7 @@ func (f *fakePhotos) Upload(context.Context, []byte) (string, error) {
 func (f *fakePhotos) Delete(_ context.Context, id string) error { delete(f.files, id); return nil }
 func (f *fakePhotos) CardURL(id string) string                  { return "kartu/" + id }
 func (f *fakePhotos) PhotoURL(id string) string                 { return "besar/" + id }
+func (f *fakePhotos) FillURL(id, ratio string, _ int) string    { return ratio + "/" + id }
 func (f *fakePhotos) UploadPrivate(ctx context.Context, b []byte) (string, error) {
 	id, err := f.Upload(ctx, b)
 	return id, err
@@ -206,6 +207,11 @@ func (c *client) upload(path string, content []byte) (int, string, *httptest.Res
 
 func (c *client) uploadForm(path, field string, content []byte, values map[string]string) (int, string, *httptest.ResponseRecorder) {
 	c.t.Helper()
+	return c.sendForm("POST", path, field, content, values)
+}
+
+func (c *client) sendForm(method, path, field string, content []byte, values map[string]string) (int, string, *httptest.ResponseRecorder) {
+	c.t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	for k, v := range values {
@@ -216,7 +222,7 @@ func (c *client) uploadForm(path, field string, content []byte, values map[strin
 	form.Close()
 	c.headers["Content-Type"] = form.FormDataContentType()
 	defer delete(c.headers, "Content-Type")
-	return c.do("POST", path, body.String())
+	return c.do(method, path, body.String())
 }
 
 var png = append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 100)...)
@@ -391,6 +397,89 @@ func TestPhotos(t *testing.T) {
 	e.want(204, "", "DELETE", fmt.Sprintf("/admin/units/%d", u.ID), "")
 	if len(e.photos.files) != 1 {
 		t.Errorf("file tersisa: %v", e.photos.files)
+	}
+}
+
+func TestReplacePhoto(t *testing.T) {
+	e := newAdmin(t)
+	p := data[created](e, 201, "POST", "/admin/properties", property(nil))
+	path := fmt.Sprintf("/admin/properties/%d", p.ID)
+	for range 2 {
+		if status, code, _ := e.upload(path+"/photos", png); status != 201 {
+			t.Fatalf("unggah: %d %s", status, code)
+		}
+	}
+	first := data[adminPropertyJSON](e, 200, "GET", path, nil).Photos[0]
+	replace := func(id int64, content []byte) (int, string) {
+		status, code, _ := e.sendForm("PUT", fmt.Sprintf("/admin/photos/%d", id), "photo", content, nil)
+		return status, code
+	}
+
+	if status, code := replace(first.ID, png); status != 200 {
+		t.Fatalf("ganti: %d %s", status, code)
+	}
+	photos := data[adminPropertyJSON](e, 200, "GET", path, nil).Photos
+	if len(photos) != 2 || photos[0].ID != first.ID || photos[0].URL != "besar/foto-3" || photos[1].URL != "besar/foto-2" {
+		t.Errorf("foto sampul harus tetap di urutan pertama: %+v", photos)
+	}
+	if e.photos.files["foto-1"] || len(e.photos.files) != 2 {
+		t.Errorf("file lama belum dihapus: %v", e.photos.files)
+	}
+
+	// Kalau gagal, foto lama tetap dipakai dan tidak ada file baru yang tertinggal.
+	if status, _ := replace(first.ID, []byte("bukan gambar")); status != 422 {
+		t.Errorf("bukan gambar: %d", status)
+	}
+	if status, code := replace(999, png); status != 404 || code != "photo_not_found" {
+		t.Errorf("foto tidak ada: %d %s", status, code)
+	}
+	// Foto sampai 10 MB harus muat, sama seperti saat menambah.
+	if status, code := replace(first.ID, append(slices.Clone(png), make([]byte, 5<<20)...)); status != 200 {
+		t.Errorf("foto 5 MB: %d %s", status, code)
+	}
+	if len(e.photos.files) != 2 || !e.photos.files["foto-4"] {
+		t.Errorf("file tersisa: %v", e.photos.files)
+	}
+}
+
+func TestSiteImages(t *testing.T) {
+	e := newAdmin(t)
+	type site struct {
+		Images map[string]*string `json:"images"`
+	}
+	images := func() map[string]*string { return data[site](e, 200, "GET", "/site", nil).Images }
+	save := func(slot string, content []byte) (int, string) {
+		status, code, _ := e.sendForm("PUT", "/admin/site-images/"+slot, "photo", content, nil)
+		return status, code
+	}
+
+	if got := images(); len(got) != 3 || got["utama"] != nil || got["kos"] != nil || got["kontrakan"] != nil {
+		t.Fatalf("awalnya semua memakai ilustrasi: %v", got)
+	}
+	for _, slot := range []string{"utama", "kos", "utama"} {
+		if status, code := save(slot, png); status != 204 {
+			t.Fatalf("%s: %d %s", slot, status, code)
+		}
+	}
+	got := images()
+	if got["utama"] == nil || *got["utama"] != "4:5/foto-3" || got["kos"] == nil || *got["kos"] != "8:5/foto-2" || got["kontrakan"] != nil {
+		t.Errorf("gambar beranda: %v", got)
+	}
+	if e.photos.files["foto-1"] {
+		t.Error("gambar lama belum dihapus")
+	}
+
+	if status, _ := save("utama", []byte("<svg/>")); status != 422 {
+		t.Errorf("bukan gambar: %d", status)
+	}
+	if status, code := save("logo", png); status != 404 {
+		t.Errorf("tempat asing: %d %s", status, code)
+	}
+	e.want(404, "not_found", "DELETE", "/admin/site-images/logo", "")
+	e.want(204, "", "DELETE", "/admin/site-images/utama", "")
+	e.want(204, "", "DELETE", "/admin/site-images/utama", "")
+	if images()["utama"] != nil || len(e.photos.files) != 1 {
+		t.Errorf("setelah dikembalikan: %v, file %v", images(), e.photos.files)
 	}
 }
 

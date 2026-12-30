@@ -55,10 +55,20 @@ func secureDefaults() gin.HandlerFunc {
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("Cache-Control", "no-store")
 		limit := int64(maxBodyBytes)
-		if path := c.FullPath(); c.Request.Method == http.MethodPost && (strings.HasSuffix(path, "/photos") || path == proofUploadPath || path == complaintUploadPath) {
+		if takesImage(c.Request.Method, c.FullPath()) {
 			limit = maxPhotoBytes + 64<<10 // sedikit ruang untuk pembungkus multipart
 		}
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 		c.Next()
 	}
+}
+
+func takesImage(method, path string) bool {
+	switch method {
+	case http.MethodPost:
+		return strings.HasSuffix(path, "/photos") || path == proofUploadPath || path == complaintUploadPath
+	case http.MethodPut:
+		return strings.HasSuffix(path, "/photos/:id") || strings.HasSuffix(path, "/site-images/:slot")
+	}
+	return false
 }

@@ -22,6 +22,7 @@ Aplikasi web untuk memasarkan dan mengelola kos serta kontrakan. Calon penyewa m
 - Jatuh tempo berbeda untuk tiap penyewa, penghuni gratis, dan penyewa yang dicatat tanpa akun
 - Laporan per bulan, per tahun, atau periode bebas. Kos dan kontrakan bisa dipisah atau digabung, lalu diunduh sebagai Excel atau dicetak
 - Pengeluaran, keluhan, permintaan survei, dan riwayat aktivitas
+- Foto unit dan gambar beranda yang bisa diganti sendiri, dengan rasio tetap supaya tata letaknya terjaga
 
 **Penyewa**
 
