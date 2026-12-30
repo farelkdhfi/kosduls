@@ -3,18 +3,24 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { addMonths, today } from '../../lib/dates'
+import { today } from '../../lib/dates'
 import { createQueryClient, meKey } from '../../lib/queryClient'
-import { axisTop, describeActivity, type Summary } from '../../lib/reports'
+import { readPeriod } from '../../lib/reportPeriod'
+import { axisTop, describeActivity, type Figures, type ReportMonth, type Summary } from '../../lib/reports'
 import { routes } from '../../routes'
 
 let handlers: Record<string, (body: unknown) => Response>
 const calls: { key: string; body: unknown }[] = []
 const ok = (data: unknown, status = 200) => Response.json({ data }, { status })
 const month = today().slice(0, 7)
+const figures = (change: Partial<Figures> = {}): Figures => ({ billed: 0, income: 0, remaining: 0, expenses: 0, ...change })
+const months: ReportMonth[] = [
+  { month: '2026-12', kos: figures({ billed: 800000, income: 500000, remaining: 300000 }), kontrakan: figures({ billed: 250000, income: 250000 }), umum: figures({ expenses: 250000 }) },
+  { month: '2027-01', kos: figures({ expenses: 100000 }), kontrakan: figures(), umum: figures() },
+]
 const summary: Summary = {
   units: 9, occupied: 2, maintenance: 1, overdue_count: 1, overdue_amount: 300000, pending_payments: 0, new_inquiries: 2, new_complaints: 0,
-  months: [{ month: '2026-12', income: 750000, expenses: 250000 }, { month: '2027-01', income: 0, expenses: 100000 }],
+  months,
 }
 
 beforeEach(() => {
@@ -79,15 +85,74 @@ it('mencatat pengeluaran untuk satu properti', async () => {
   ]))
 })
 
-it('unduhan Excel mengikuti saringan laporan', async () => {
-  const from = addMonths(`${month}-01`, -5).slice(0, 7)
-  handlers[`GET /admin/reports?from=${from}&to=${month}`] = () => ok(summary.months)
-  handlers[`GET /admin/reports?from=${from}&to=${month}&property_id=4`] = () => ok(summary.months)
+const cells = (row: HTMLElement) => [...row.querySelectorAll('td')].map((td) => td.textContent)
+const report = { months, units: [{ id: 1, name: 'K01', category: 'Dengan kamar', property_name: 'Kontrakan Anggrek', property_type: 'kontrakan', billed: 250000, income: 250000, remaining: 0 }] }
+
+it('laporan tahunan memisahkan kontrakan dan kos, lalu bisa digabung', async () => {
+  const year = today().slice(0, 4)
+  handlers[`GET /admin/reports?from=${year}-01-01&to=${year}-12-31`] = () => ok(report)
   const router = open('/admin/laporan')
-  await screen.findByRole('option', { name: 'Kos Melati' })
-  await userEvent.selectOptions(screen.getByLabelText('Properti'), '4')
-  expect(router.state.location.search).toBe(`?dari=${from}&sampai=${month}&properti=4`)
-  expect(screen.getByRole('link', { name: 'Unduh Excel' }).getAttribute('href')).toBe(`/api/v1/admin/reports/export?from=${from}&to=${month}&property_id=4`)
+  const monthly = await screen.findByRole('region', { name: 'Laporan per bulan' })
+  expect(cells(within(monthly).getByRole('row', { name: /^Total/ }))).toEqual(['Rp250.000', 'Rp500.000', 'Rp750.000', 'Rp300.000', 'Rp350.000', 'Rp400.000'])
+  const recap = within(screen.getByRole('region', { name: 'Rekap kontrakan dan kos' }))
+  expect(cells(recap.getByRole('row', { name: /^Laba bersih/ }))).toEqual(['Rp250.000', 'Rp400.000', '-Rp250.000', 'Rp400.000'])
+  expect(cells(within(screen.getByRole('region', { name: 'Laporan per unit' })).getByRole('row', { name: /K01/ }))).toEqual(['Rp250.000', 'Rp250.000', 'Rp0'])
+  expect(screen.getByRole('link', { name: 'Unduh Excel' }).getAttribute('href')).toBe(`/api/v1/admin/reports/export?from=${year}-01-01&to=${year}-12-31&split=1`)
+
+  await userEvent.click(screen.getByRole('radio', { name: 'Digabung' }))
+  expect(router.state.location.search).toBe('?tampilan=gabung')
+  expect(cells(within(monthly).getByRole('row', { name: /^Total/ }))).toEqual(['Rp1.050.000', 'Rp750.000', 'Rp300.000', 'Rp350.000', 'Rp400.000'])
+  expect(screen.queryByRole('region', { name: 'Rekap kontrakan dan kos' })).toBeNull()
+})
+
+it('laporan satu bulan untuk kos saja', async () => {
+  const query = '?from=2027-02-01&to=2027-02-28&type=kos'
+  handlers[`GET /admin/reports${query}`] = () => ok({ months: [months[1]], units: [] })
+  open('/admin/laporan?periode=bulan&bulan=2027-02&jenis=kos')
+  await screen.findByRole('region', { name: 'Laporan per bulan' })
+  expect(screen.queryByRole('radio', { name: 'Digabung' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Unduh Excel' }).getAttribute('href')).toBe(`/api/v1/admin/reports/export${query}`)
+})
+
+it('periode bebas menolak tanggal yang terbalik', async () => {
+  open('/admin/laporan?periode=bebas&dari=2027-03-10&sampai=2027-01-05')
+  expect(await screen.findByText('Tidak boleh sebelum tanggal awal.')).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Unduh Excel' })).toBeNull()
+})
+
+it('periode laporan dibaca dari alamat halaman', () => {
+  const read = (query: string) => {
+    const { from, to } = readPeriod(new URLSearchParams(query), '2027-01-15')
+    return `${from} ${to}`
+  }
+  expect(read('')).toBe('2027-01-01 2027-12-31')
+  expect(read('periode=bulan&bulan=2028-02')).toBe('2028-02-01 2028-02-29')
+  expect(read('periode=bulan&bulan=2028-13')).toBe('2027-01-01 2027-01-31')
+  expect(read('periode=tahun&tahun=2025')).toBe('2025-01-01 2025-12-31')
+  expect(read('periode=bebas')).toBe('2026-11-01 2027-01-15')
+  expect(read('periode=bebas&dari=2026-12-10&sampai=2027-01-09')).toBe('2026-12-10 2027-01-09')
+})
+
+it('data unit bisa disaring dan menonjolkan tunggakan', async () => {
+  const base = { is_published: true, property_id: 4, property_name: 'Kontrakan Anggrek', property_type: 'kontrakan', monthly_price: 600000 }
+  const occupant = { lease_id: 1, tenant_id: 9, name: 'Sari', phone: '', monthly_rent: 600000, due_day: 31, start_date: '2026-12-31', next_due: '2027-02-28', arrears: 450000 }
+  handlers['GET /admin/units'] = () =>
+    ok([
+      { ...base, id: 1, name: 'K10', category: 'Dengan kamar', status: 'terisi', occupant },
+      { ...base, id: 2, name: 'K2', category: 'Tanpa kamar', status: 'tersedia', occupant: null },
+      { ...base, id: 3, name: 'C1', category: '', status: 'gratis', property_id: 5, property_name: 'Kos Melati', property_type: 'kos', occupant: { ...occupant, tenant_id: 10, name: 'Lutfi', monthly_rent: 0, next_due: null, arrears: 0 } },
+    ])
+  open('/admin/unit')
+  expect(await screen.findByText('3 unit: 1 terisi, 1 gratis, 1 kosong.')).toBeTruthy()
+  // K2 sebelum K10.
+  expect(screen.getAllByRole('rowheader').map((h) => h.querySelector('a')?.textContent)).toEqual(['K2', 'K10', 'C1'])
+  expect(screen.getAllByText(/Rp450.000/)).toHaveLength(2)
+  expect(screen.getByRole('link', { name: 'Isi penyewa' })).toBeTruthy()
+  await userEvent.click(screen.getByRole('radio', { name: 'Kos' }))
+  expect(screen.getAllByRole('rowheader')).toHaveLength(1)
+  await userEvent.click(screen.getByRole('radio', { name: 'Kos dan kontrakan' }))
+  await userEvent.type(screen.getByRole('searchbox'), 'tanpa{Enter}')
+  expect(screen.getAllByRole('rowheader').map((h) => h.querySelector('a')?.textContent)).toEqual(['K2'])
 })
 
 it('aktivitas dibaca sebagai kalimat', () => {

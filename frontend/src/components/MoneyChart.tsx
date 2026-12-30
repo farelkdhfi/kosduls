@@ -18,7 +18,7 @@ export function MoneyChart({ months }: { months: MonthTotal[] }) {
   const crowded = months.length > 12
 
   return (
-    <figure>
+    <figure className="break-inside-avoid [print-color-adjust:exact]">
       <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {series.map((s) => (
           <li key={s.key} className="flex items-center gap-2">
@@ -50,7 +50,7 @@ export function MoneyChart({ months }: { months: MonthTotal[] }) {
                     <div key={s.key} className={`w-full max-w-6 rounded-t-sm ${s.fill}`} style={{ height: `${(m[s.key] / top) * 100}%` }} />
                   ))}
                 </div>
-                <p className={`mt-2 truncate text-center text-xs text-muted ${crowded && i % 3 !== 0 ? 'invisible' : ''}`}>
+                <p className={`mt-2 text-center whitespace-nowrap max-sm:-mx-3 text-xs text-muted ${crowded && i % 3 !== 0 ? 'invisible' : months.length > 6 && i % 2 !== 0 ? 'max-sm:invisible' : ''}`}>
                   {shortMonth.format(new Date(`${m.month}-01T00:00:00Z`))}
                 </p>
                 {active === i && <Tooltip month={m} side={i < months.length / 2 ? 'left' : 'right'} />}

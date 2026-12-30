@@ -15,7 +15,7 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
 }
 
 export function Card({ children }: { children: ReactNode }) {
-  return <div className="rounded-card bg-white p-6 md:p-8">{children}</div>
+  return <div className="rounded-card bg-white p-6 md:p-8 print:p-0">{children}</div>
 }
 
 /** Tampilan saat data halaman pemilik masih dimuat atau gagal dimuat. */
