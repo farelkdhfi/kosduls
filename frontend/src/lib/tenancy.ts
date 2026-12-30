@@ -3,11 +3,12 @@ import { useChange } from './admin'
 import { api, apiPage } from './api'
 import type { BankAccount } from './billing'
 import type { PropertyType } from './catalog'
+import type { ToastInput } from './toast'
 
 export type Settings = BankAccount & { whatsapp: string; default_due_day: number | null; default_deposit: number; invoice_lead_days: number }
 
 export const useSettings = () => useQuery({ queryKey: ['admin', 'settings'], queryFn: ({ signal }) => api<Settings>('/admin/settings', { signal }) })
-export const useSaveSettings = () => useChange((body: Settings) => api<void>('/admin/settings', { method: 'PUT', body }))
+export const useSaveSettings = () => useChange((body: Settings) => api<void>('/admin/settings', { method: 'PUT', body }), 'Pengaturan sudah tersimpan')
 
 export type InquiryType = 'survei' | 'booking'
 export type InquiryStatus = 'baru' | 'diproses' | 'diterima' | 'ditolak'
@@ -39,8 +40,9 @@ export const useInquiries = (status: string, page: number) =>
     placeholderData: keepPreviousData,
   })
 
-export const useUpdateInquiry = (id: number) =>
-  useChange((body: { status: InquiryStatus; owner_note: string }) => api<void>(`/admin/inquiries/${id}`, { method: 'PATCH', body }))
+type InquiryChange = { status: InquiryStatus; owner_note: string }
+export const useUpdateInquiry = (id: number, saved?: (change: InquiryChange) => string | ToastInput | null) =>
+  useChange((body: InquiryChange) => api<void>(`/admin/inquiries/${id}`, { method: 'PATCH', body }), saved)
 
 export type TenantSummary = { id: number; name: string; email: string; phone: string; is_active: boolean; living_in: string }
 export type Lease = {
@@ -64,7 +66,7 @@ export const useTenant = (id: string) =>
 export const useAddTenant = () =>
   useChange((body: TenantInput) => api<{ id: number; temporary_password: string | null }>('/admin/tenants', { method: 'POST', body }))
 export const useSaveTenant = (id: number) =>
-  useChange((body: TenantInput & { is_active: boolean }) => api<void>(`/admin/tenants/${id}`, { method: 'PUT', body }))
+  useChange((body: TenantInput & { is_active: boolean }) => api<void>(`/admin/tenants/${id}`, { method: 'PUT', body }), ({ name }) => `Data ${name} sudah tersimpan`)
 export const useResetPassword = (id: number) =>
   useChange<void, { temporary_password: string }>(() => api<{ temporary_password: string }>(`/admin/tenants/${id}/reset-password`, { method: 'POST' }))
 
@@ -73,7 +75,11 @@ export const useAvailableUnits = () =>
   useQuery({ queryKey: ['admin', 'available-units'], queryFn: ({ signal }) => api<AvailableUnit[]>('/admin/available-units', { signal }) })
 
 export type LeaseInput = { tenant_id: number; unit_id: number; start_date: string; billing_start: string; monthly_rent: number; deposit: number; due_day: number }
-export const useStartLease = () => useChange((body: LeaseInput) => api<{ id: number }>('/admin/leases', { method: 'POST', body }))
+/** Kosongkan `saved` kalau halamannya sudah punya tampilan berhasil sendiri. */
+export const useStartLease = (saved = 'Sewa sudah dimulai') => useChange((body: LeaseInput) => api<{ id: number }>('/admin/leases', { method: 'POST', body }), saved)
 export const useSaveLease = (id: number) =>
-  useChange((body: Pick<LeaseInput, 'monthly_rent' | 'deposit' | 'due_day'>) => api<void>(`/admin/leases/${id}`, { method: 'PUT', body }))
-export const useEndLease = (id: number) => useChange((end_date: string) => api<void>(`/admin/leases/${id}/end`, { method: 'POST', body: { end_date } }))
+  useChange(
+    (body: Pick<LeaseInput, 'monthly_rent' | 'deposit' | 'due_day'>) => api<void>(`/admin/leases/${id}`, { method: 'PUT', body }),
+    'Perubahan sewa sudah tersimpan, berlaku untuk tagihan berikutnya',
+  )
+export const useEndLease = (id: number) => useChange((end_date: string) => api<void>(`/admin/leases/${id}/end`, { method: 'POST', body: { end_date } }), 'Sewa sudah diakhiri, tempatnya kembali kosong')
