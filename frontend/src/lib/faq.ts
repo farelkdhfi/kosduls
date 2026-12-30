@@ -1,6 +1,5 @@
 export type FaqItem = { question: string; answer: string }
 
-// Draf. Minta pemilik memeriksa jawabannya sebelum website dirilis.
 export const faqItems: FaqItem[] = [
   {
     question: 'Apakah saya bisa melihat kamarnya dulu?',
