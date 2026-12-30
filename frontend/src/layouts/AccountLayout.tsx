@@ -12,8 +12,8 @@ export function AccountLayout({ nav, label }: { nav: NavItem[]; label: string })
   const logout = useLogout()
 
   return (
-    <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-[17rem_1fr]">
-      <aside className="lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:p-4">
+    <div className="min-h-dvh bg-surface print:block print:bg-white lg:grid lg:grid-cols-[17rem_1fr]">
+      <aside className="print:hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:p-4">
         <div className="bg-white px-5 py-4 lg:flex lg:flex-1 lg:flex-col lg:overflow-y-auto lg:rounded-card lg:px-3 lg:py-6">
           <div className="flex items-center justify-between lg:px-3">
             <Logo to={nav[0].to} />

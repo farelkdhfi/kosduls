@@ -50,6 +50,7 @@ export const routes: RouteObject[] = [
           { path: 'properti/:propertyId/ubah', lazy: admin('PropertyFormPage') },
           { path: 'properti/:propertyId/unit/baru', lazy: admin('UnitFormPage') },
           { path: 'properti/:propertyId/unit/:unitId', lazy: admin('UnitFormPage') },
+          { path: 'unit', lazy: admin('UnitsPage') },
           { path: 'permintaan', lazy: admin('InquiriesPage') },
           { path: 'penyewa', lazy: admin('TenantsPage') },
           { path: 'penyewa/baru', lazy: admin('NewTenantPage') },

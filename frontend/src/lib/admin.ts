@@ -30,6 +30,7 @@ export type PropertyInput = {
 
 export type UnitInput = {
   name: string
+  category: string
   description: string
   monthly_price: number
   size_m2: number | null
@@ -39,6 +40,33 @@ export type UnitInput = {
 
 export type AdminUnit = Omit<UnitInput, 'facilities'> & { id: number; slug: string; status: UnitStatus; facilities: Facility[]; photos: Photo[] }
 export type AdminProperty = PropertyInput & { id: number; slug: string; photos: Photo[]; units: AdminUnit[] }
+
+export type Occupancy = UnitStatus | 'gratis'
+export type UnitOverview = {
+  id: number
+  name: string
+  category: string
+  monthly_price: number
+  status: Occupancy
+  is_published: boolean
+  property_id: number
+  property_name: string
+  property_type: PropertyType
+  occupant: {
+    lease_id: number
+    tenant_id: number
+    name: string
+    phone: string
+    monthly_rent: number
+    due_day: number
+    start_date: string
+    next_due: string | null
+    arrears: number
+  } | null
+}
+
+export const useUnitsOverview = () =>
+  useQuery({ queryKey: ['admin', 'units-overview'], queryFn: ({ signal }) => api<UnitOverview[]>('/admin/units', { signal }) })
 
 /** Sebutan yang dipakai pemilik: kos punya kamar, kontrakan punya rumah. */
 export const unitWord = (type: PropertyType) => (type === 'kos' ? 'kamar' : 'rumah')

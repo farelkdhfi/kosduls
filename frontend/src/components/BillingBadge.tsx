@@ -2,6 +2,7 @@ import { invoiceStatusLabel, paymentStatusLabel, type InvoiceStatus, type Paymen
 
 const styles: Record<InvoiceStatus | PaymentStatus, string> = {
   belum_bayar: 'bg-surface text-ink',
+  sebagian: 'bg-sky-soft text-sky-deep',
   menunggu: 'bg-sky-soft text-sky-deep',
   telat: 'bg-danger-soft text-danger',
   lunas: 'bg-ink text-white',

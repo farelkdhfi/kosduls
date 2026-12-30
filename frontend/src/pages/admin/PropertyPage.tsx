@@ -59,7 +59,10 @@ export function PropertyPage() {
                     <Link to={`${base}/unit/${unit.id}`} className="font-semibold after:absolute after:inset-0 after:rounded-control hover:text-sky-deep">
                       {unit.name}
                     </Link>
-                    <p className="text-sm text-muted">{formatRupiah(unit.monthly_price)} per bulan</p>
+                    <p className="text-sm text-muted">
+                      {unit.category && `${unit.category}, `}
+                      {formatRupiah(unit.monthly_price)} per bulan
+                    </p>
                   </div>
                   <StatusBadge status={unit.status} />
                 </li>

@@ -22,6 +22,7 @@ function UnitCard({ unit }: { unit: Unit }) {
         </Link>
       </h3>
       <p className="mt-1 text-sm text-muted">
+        {unit.category && `${unit.category}. `}
         {policyLabel[unit.property.occupant_policy]} di {unit.property.city}
       </p>
       <p className="mt-3 font-semibold">

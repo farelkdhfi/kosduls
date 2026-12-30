@@ -5,7 +5,7 @@ import { ButtonLink } from '../../components/ButtonLink'
 import { MoneyChart, MoneyTable } from '../../components/MoneyChart'
 import { PageTitle } from '../../components/PageTitle'
 import { formatRupiah } from '../../lib/catalog'
-import { useSummary, type Summary } from '../../lib/reports'
+import { toMonthTotals, useSummary, type Summary } from '../../lib/reports'
 
 export function SummaryPage() {
   const { data, error, refetch } = useSummary()
@@ -28,6 +28,7 @@ export function SummaryPage() {
     )
   }
 
+  const months = toMonthTotals(data.months)
   return (
     <div className="max-w-5xl">
       <PageTitle title="Ringkasan" />
@@ -38,11 +39,11 @@ export function SummaryPage() {
       <div className="mt-6">
         <Card>
           <h2 className="mb-5 text-xl font-semibold">Uang masuk dan keluar</h2>
-          <MoneyChart months={data.months} />
+          <MoneyChart months={months} />
           <details className="mt-6">
             <summary className="cursor-pointer rounded py-1 text-sm font-semibold">Lihat angkanya</summary>
             <div className="mt-3">
-              <MoneyTable months={data.months} />
+              <MoneyTable months={months} />
             </div>
           </details>
         </Card>
@@ -94,6 +95,9 @@ function Occupancy({ summary: s }: { summary: Summary }) {
       <p className="mt-4 text-sm text-muted">
         {empty} kosong{s.maintenance > 0 && `, ${s.maintenance} sedang diperbaiki`}
       </p>
+      <Link to="/admin/unit" className="mt-3 inline-block rounded py-1 text-sm font-semibold underline underline-offset-4">
+        Lihat semua unit
+      </Link>
     </Card>
   )
 }

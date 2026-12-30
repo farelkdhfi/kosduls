@@ -3,19 +3,22 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { reminderMessage, type Invoice, type Payment, type TenantInvoice } from '../lib/billing'
+import { reminderMessage, type Invoice, type InvoicePayment, type Payment } from '../lib/billing'
 import { formatPeriod, recentPeriods, today } from '../lib/dates'
 import { createQueryClient, meKey } from '../lib/queryClient'
 import { routes } from '../routes'
 
 const bank = { bank_name: 'BCA', bank_account_number: '1234567890', bank_account_name: 'Rina' }
 const invoice: Invoice = {
-  id: 1, period: '2027-01', amount: 750000, due_date: '2027-01-05', status: 'telat', payment_id: null, tenant_id: 9, tenant_name: 'Sari',
-  tenant_phone: '6281234567890', unit_name: 'Kamar 1', property_name: 'Kos Melati',
+  id: 1, period: '2027-01', description: '', amount: 750000, paid: 0, remaining: 750000, due_date: '2027-01-05', status: 'telat', tenant_id: 9, tenant_name: 'Sari',
+  tenant_phone: '6281234567890', tenant_has_account: true, unit_name: 'Kamar 1', property_name: 'Kos Melati', payments: [],
+}
+const paid: InvoicePayment = {
+  id: 5, method: 'transfer', status: 'menunggu', amount: 750000, note: '', paid_on: '2027-01-04', created_at: '2027-01-04T03:00:00Z', reject_reason: null, has_proof: true,
 }
 const payment: Payment = {
-  id: 5, method: 'transfer', status: 'menunggu', paid_on: '2027-01-04', created_at: '2027-01-04T03:00:00Z', reject_reason: null, receipt_number: null,
-  has_proof: true, period: '2027-01', amount: 750000, tenant_name: 'Sari', tenant_phone: '6281234567890', unit_name: 'Kamar 1', property_name: 'Kos Melati',
+  ...paid, receipt_number: null, invoice_id: 1, period: '2027-01', description: '', invoice_amount: 750000, remaining: 750000,
+  tenant_name: 'Sari', tenant_phone: '6281234567890', unit_name: 'Kamar 1', property_name: 'Kos Melati',
 }
 let handlers: Record<string, (body: unknown) => Response>
 const calls: { key: string; body: unknown }[] = []
@@ -53,19 +56,44 @@ const open = (path: string, role: 'owner' | 'tenant') => {
   return router
 }
 
-it('pemilik mencatat bayar tunai, lalu kwitansinya bisa diunduh', async () => {
+it('pemilik mencatat pembayaran sebagian, lalu sisanya terlihat', async () => {
   let current = invoice
   handlers['GET /admin/invoices?page=1'] = () => page([current])
-  handlers['POST /admin/invoices/1/cash-payments'] = () => {
-    current = { ...invoice, status: 'lunas', payment_id: 8 }
+  handlers['POST /admin/invoices/1/payments'] = () => {
+    current = { ...invoice, paid: 300000, remaining: 450000, payments: [{ ...paid, id: 8, method: 'tunai', status: 'diterima', amount: 300000, note: 'Titip ke penjaga', has_proof: false }] }
     return ok({ id: 8 }, 201)
   }
   open('/admin/tagihan', 'owner')
-  await userEvent.click(await screen.findByRole('button', { name: 'Catat bayar tunai' }))
-  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Catat lunas' }))
-  expect((await screen.findByRole('link', { name: 'Unduh kwitansi' })).getAttribute('href')).toBe('/api/v1/payments/8/receipt')
-  expect(calls[0].body).toEqual({ paid_on: today() })
+  await userEvent.click(await screen.findByRole('button', { name: 'Catat pembayaran' }))
+  const dialog = within(screen.getByRole('dialog'))
+  const amount = dialog.getByLabelText('Jumlah diterima (Rp)') as HTMLInputElement
+  expect(amount.value).toBe('750.000')
+  await userEvent.click(dialog.getByRole('radio', { name: 'Tunai' }))
+  await userEvent.clear(amount)
+  await userEvent.type(amount, '300000')
+  await userEvent.type(dialog.getByLabelText('Catatan (boleh kosong)'), 'Titip ke penjaga')
+  await userEvent.click(dialog.getByRole('button', { name: 'Simpan pembayaran' }))
+  expect(await screen.findByText('Sisa Rp450.000')).toBeTruthy()
+  expect(calls[0].body).toEqual({ method: 'tunai', amount: 300000, paid_on: today(), note: 'Titip ke penjaga' })
+  expect(screen.getByRole('link', { name: 'Unduh kwitansi' }).getAttribute('href')).toBe('/api/v1/payments/8/receipt')
+  expect(screen.getByText(/Tunai, 4 Januari 2027. Titip ke penjaga/)).toBeTruthy()
+  // Tagihan yang sudah dibayar sebagian tidak bisa dibatalkan, tapi pembayarannya bisa.
   expect(screen.queryByRole('button', { name: 'Batalkan' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Batalkan pembayaran' })).toBeTruthy()
+})
+
+it('pemilik menambah tagihan di luar sewa', async () => {
+  handlers['GET /admin/invoices?page=1'] = () => page([])
+  handlers['GET /admin/units'] = () => ok([{ id: 1, name: 'K01', occupant: { lease_id: 3, name: 'Sari' } }, { id: 2, name: 'K02', occupant: null }])
+  handlers['POST /admin/invoices'] = () => ok({ id: 2 }, 201)
+  open('/admin/tagihan', 'owner')
+  await userEvent.click(await screen.findByRole('button', { name: 'Tambah tagihan' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialog.getByLabelText('Penyewa'), await dialog.findByRole('option', { name: 'K01, Sari' }))
+  await userEvent.type(dialog.getByLabelText('Untuk apa'), 'Tunggakan Desember')
+  await userEvent.type(dialog.getByLabelText('Jumlah (Rp)'), '450000')
+  await userEvent.click(dialog.getByRole('button', { name: 'Simpan tagihan' }))
+  await waitFor(() => expect(calls).toEqual([{ key: 'POST /admin/invoices', body: { lease_id: 3, description: 'Tunggakan Desember', amount: 450000, due_date: today() } }]))
 })
 
 it('saringan tagihan masuk ke alamat halaman', async () => {
@@ -96,13 +124,13 @@ it('menerima bukti yang ternyata sudah diperiksa menampilkan penjelasan', async 
   handlers['POST /admin/payments/5/accept'] = () => Response.json({ error: { code: 'already_reviewed', message: 'Sudah diperiksa.' } }, { status: 409 })
   open('/admin/pembayaran', 'owner')
   await userEvent.click(await screen.findByRole('button', { name: 'Uang sudah masuk' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Terima pembayaran' }))
+  expect(calls[0].body).toEqual({ amount: 750000, note: '' })
   expect((await screen.findByRole('alert')).textContent).toBe('Sudah diperiksa.')
 })
 
 it('penyewa melihat alasan penolakan lalu mengirim bukti lagi', async () => {
-  const mine: TenantInvoice = {
-    ...invoice, payments: [{ id: 5, method: 'transfer', status: 'ditolak', paid_on: '2027-01-04', reject_reason: 'Foto buram', has_proof: true, created_at: payment.created_at }],
-  }
+  const mine: Invoice = { ...invoice, payments: [{ ...paid, status: 'ditolak', reject_reason: 'Foto buram' }] }
   let current = mine
   handlers['GET /tenant/invoices'] = () => ok([current])
   handlers['POST /tenant/invoices/1/payments'] = () => {
@@ -123,6 +151,7 @@ it('penyewa melihat alasan penolakan lalu mengirim bukti lagi', async () => {
   await userEvent.click(dialog.getByRole('button', { name: 'Kirim bukti' }))
   expect((await screen.findByRole('link', { name: 'Lihat bukti' })).getAttribute('href')).toBe('/api/v1/payments/6/proof')
   expect((calls[0].body as FormData).get('paid_on')).toBe(today())
+  expect((calls[0].body as FormData).get('amount')).toBe('750000')
   expect(screen.queryByText(/Foto buram/)).toBeNull()
 })
 
@@ -131,6 +160,10 @@ it('pesan pengingat menyebut jumlah, tanggal, dan rekening', () => {
   expect(late).toContain('bulan Januari 2027 sebesar Rp750.000 sudah lewat jatuh tempo tanggal 5 Januari 2027')
   expect(late).toContain('BCA 1234567890 atas nama Rina')
   expect(reminderMessage({ ...invoice, status: 'belum_bayar' }, undefined, 'https://kosduls.com')).toContain('jatuh tempo tanggal 5 Januari 2027.\n\nSetelah membayar, unggah buktinya di https://kosduls.com/penyewa/tagihan')
+  const partly = reminderMessage({ ...invoice, description: 'Listrik', paid: 300000, remaining: 450000, tenant_has_account: false }, bank, 'https://kosduls.com')
+  expect(partly).toContain('tagihan Listrik untuk Kamar 1 masih tersisa Rp450.000')
+  expect(partly).toContain('lalu kirim buktinya ke nomor ini')
+  expect(partly).not.toContain('/penyewa/tagihan')
 })
 
 it('daftar bulan melewati pergantian tahun', () => {

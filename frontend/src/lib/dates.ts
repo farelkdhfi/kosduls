@@ -16,8 +16,8 @@ export const formatDate = (date: string) => long.format(new Date(`${date}T00:00:
 const moment = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
 export const formatMoment = (iso: string) => moment.format(new Date(iso))
 
-/** Jatuh tempo mengikuti tanggal masuk, paling akhir tanggal 28 supaya ada di semua bulan. */
-export const dueDayFrom = (date: string) => Math.min(Number(date.slice(8, 10)) || 1, 28)
+/** Jatuh tempo mengikuti tanggal masuk. */
+export const dueDayFrom = (date: string) => Number(date.slice(8, 10)) || 1
 
 /** "2027-01" menjadi "Januari 2027". */
 const monthYear = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -25,3 +25,16 @@ export const formatPeriod = (period: string) => monthYear.format(new Date(`${per
 
 /** Bulan depan, bulan ini, dan 11 bulan ke belakang, bentuk YYYY-MM. */
 export const recentPeriods = (from = today()) => Array.from({ length: 13 }, (_, i) => addMonths(`${from.slice(0, 7)}-01`, 1 - i).slice(0, 7))
+
+/** Hari terakhir sebuah bulan: "2027-02" menjadi "2027-02-28". */
+export function lastDayOf(period: string) {
+  const [year, month] = period.split('-').map(Number)
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+}
+
+/** Daftar bulan berurutan, keduanya termasuk. */
+export function periodsBetween(first: string, last: string) {
+  const out: string[] = []
+  for (let p = first; p <= last; p = addMonths(`${p}-01`, 1).slice(0, 7)) out.push(p)
+  return out
+}

@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { addMonths, dueDayFrom, formatDate, today } from '../../lib/dates'
+import { addMonths, dueDayFrom, formatDate, lastDayOf, periodsBetween, today } from '../../lib/dates'
 import { createQueryClient, meKey } from '../../lib/queryClient'
 import type { Inquiry, Settings, Tenant } from '../../lib/tenancy'
 import { routes } from '../../routes'
@@ -94,7 +94,7 @@ it('permintaan yang diterima bisa langsung dijadikan penyewa', async () => {
 
   await userEvent.click(await screen.findByRole('link', { name: 'Jadikan penyewa' }))
   expect(((await screen.findByLabelText('Nama')) as HTMLInputElement).value).toBe('Sari')
-  await userEvent.type(screen.getByLabelText('Email'), 'sari@contoh.id')
+  await userEvent.type(screen.getByLabelText('Email (boleh kosong)'), 'sari@contoh.id')
   await userEvent.click(screen.getByRole('button', { name: 'Tambah penyewa' }))
   expect(await screen.findByText('abcd-efgh-jkmn')).toBeTruthy()
   expect(JSON.stringify(router.state.location.state)).not.toContain('abcd')
@@ -105,6 +105,7 @@ it('permintaan yang diterima bisa langsung dijadikan penyewa', async () => {
   expect((screen.getByLabelText('Deposit (Rp)') as HTMLInputElement).value).toBe('500.000')
 })
 
+const month = today().slice(0, 7)
 it.each([
   [null, '12'],
   [5, '5'],
@@ -115,11 +116,56 @@ it.each([
   await userEvent.selectOptions(await screen.findByLabelText('Hunian'), '3')
   const date = screen.getByLabelText('Tanggal masuk')
   await userEvent.clear(date)
-  await userEvent.type(date, '2026-12-12')
+  await userEvent.type(date, `${month}-12`)
   expect((screen.getByLabelText('Jatuh tempo tiap bulan') as HTMLSelectElement).value).toBe(expected)
   await userEvent.click(screen.getByRole('button', { name: 'Mulai sewa' }))
   await waitFor(() => expect(calls).toHaveLength(1))
-  expect(calls[0].body).toEqual({ tenant_id: 9, unit_id: 3, start_date: '2026-12-12', monthly_rent: 850000, deposit: 500000, due_day: Number(expected) })
+  expect(calls[0].body).toEqual({ tenant_id: 9, unit_id: 3, start_date: `${month}-12`, billing_start: '', monthly_rent: 850000, deposit: 500000, due_day: Number(expected) })
+})
+
+it('sewa lama memilih mulai ditagih bulan apa', async () => {
+  handlers['POST /admin/leases'] = () => ok({ id: 1 }, 201)
+  open('/admin/penyewa/9')
+  await userEvent.selectOptions(await screen.findByLabelText('Hunian'), '3')
+  expect(screen.queryByLabelText('Mulai ditagih bulan')).toBeNull()
+  const old = `${addMonths(`${month}-01`, -3).slice(0, 7)}-29`
+  const date = screen.getByLabelText('Tanggal masuk')
+  await userEvent.clear(date)
+  await userEvent.type(date, old)
+  const billing = screen.getByLabelText('Mulai ditagih bulan') as HTMLSelectElement
+  expect(billing.value).toBe(month)
+  expect(billing.options[0].value).toBe(old.slice(0, 7))
+  const previous = addMonths(`${month}-01`, -1).slice(0, 7)
+  await userEvent.selectOptions(billing, previous)
+  await userEvent.click(screen.getByRole('button', { name: 'Mulai sewa' }))
+  await waitFor(() => expect(calls).toHaveLength(1))
+  expect(calls[0].body).toMatchObject({ start_date: old, billing_start: previous, due_day: 29 })
+})
+
+it('penghuni gratis tidak punya harga dan jatuh tempo', async () => {
+  handlers['POST /admin/leases'] = () => ok({ id: 1 }, 201)
+  open('/admin/penyewa/9')
+  await userEvent.selectOptions(await screen.findByLabelText('Hunian'), '3')
+  await userEvent.click(screen.getByLabelText(/Gratis, tidak ditagih/))
+  expect(screen.queryByLabelText('Sewa per bulan (Rp)')).toBeNull()
+  expect(screen.queryByLabelText('Jatuh tempo tiap bulan')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Mulai sewa' }))
+  await waitFor(() => expect(calls).toHaveLength(1))
+  expect(calls[0].body).toMatchObject({ monthly_rent: 0 })
+})
+
+it('penyewa bisa dicatat tanpa email', async () => {
+  handlers['POST /admin/tenants'] = () => ok({ id: 9, temporary_password: null }, 201)
+  open('/admin/penyewa/baru')
+  await userEvent.type(await screen.findByLabelText('Nama'), 'Pak Heri')
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah penyewa' }))
+  expect(await screen.findByText(/Pak Heri sudah dicatat tanpa akun/)).toBeTruthy()
+  expect(calls[0].body).toEqual({ name: 'Pak Heri', email: '', phone: '' })
+  cleanup()
+  handlers['GET /admin/tenants/9'] = () => ok({ ...tenant, email: '', phone: '' })
+  open('/admin/penyewa/9')
+  expect(await screen.findByText('Dicatat tanpa akun.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Buat password awal/ })).toBeNull()
 })
 
 it('pemilik mengubah pengaturan', async () => {
@@ -145,5 +191,7 @@ it('tanggal tidak bergeser karena zona waktu', () => {
   expect(today(new Date('2026-12-31T17:30:00Z'))).toBe('2027-01-01')
   expect(formatDate('2027-01-01')).toBe('1 Januari 2027')
   expect(addMonths('2026-12-29', 3)).toBe('2027-03-29')
-  expect(dueDayFrom('2027-01-31')).toBe(28)
+  expect([lastDayOf('2027-02'), lastDayOf('2028-02'), lastDayOf('2027-12')]).toEqual(['2027-02-28', '2028-02-29', '2027-12-31'])
+  expect(periodsBetween('2026-11', '2027-02')).toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
+  expect(dueDayFrom('2027-01-31')).toBe(31)
 })

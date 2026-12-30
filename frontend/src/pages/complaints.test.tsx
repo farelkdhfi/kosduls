@@ -15,7 +15,7 @@ const complaint: AdminComplaint = {
   id: 7, title: 'Keran bocor', description: 'Sejak pagi', status: 'baru', owner_note: '', has_photo: true, created_at: '2027-01-04T03:00:00Z',
   updated_at: '2027-01-04T03:00:00Z', unit_name: 'Kamar 1', property_name: 'Kos Melati', tenant_id: 9, tenant_name: 'Sari', tenant_phone: '6281234567890',
 }
-const invoice = (id: number, period: string, status: string) => ({ id, period, status, amount: 750000, due_date: `${period}-12`, unit_name: 'Kamar 1', property_name: 'Kos Melati', payments: [] })
+const invoice = (id: number, period: string, status: string) => ({ id, period, status, description: '', amount: 750000, paid: 0, remaining: 750000, due_date: `${period}-12`, unit_name: 'Kamar 1', property_name: 'Kos Melati', payments: [] })
 let handlers: Record<string, (body: unknown) => Response>
 const calls: { key: string; body: unknown }[] = []
 const ok = (data: unknown, status = 200) => Response.json({ data }, { status })
@@ -56,7 +56,7 @@ const open = (path: string, role: 'owner' | 'tenant') => {
 it('halaman utama menonjolkan tagihan yang paling lama belum dibayar', async () => {
   handlers['GET /tenant/invoices'] = () => ok([invoice(3, '2027-02', 'belum_bayar'), invoice(2, '2027-01', 'telat'), invoice(1, '2026-12', 'lunas')])
   open('/penyewa', 'tenant')
-  expect(await screen.findByText('Tagihan Januari 2027, dan 1 lainnya')).toBeTruthy()
+  expect(await screen.findByText('Sewa Januari 2027, dan 1 lainnya')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Bayar sekarang' }).getAttribute('href')).toBe('/penyewa/tagihan')
   expect(screen.getByText('Tamu lapor')).toBeTruthy()
   expect(screen.queryByText('Deposit')).toBeNull()

@@ -2,10 +2,10 @@ import { AdminState, Card } from '../../components/AdminState'
 import { ButtonLink } from '../../components/ButtonLink'
 import { PageTitle } from '../../components/PageTitle'
 import { useMe } from '../../lib/auth'
-import { useMyInvoices, usePaymentInfo } from '../../lib/billing'
+import { invoiceTitle, isOpen, useMyInvoices, usePaymentInfo } from '../../lib/billing'
 import { formatRupiah } from '../../lib/catalog'
 import { useMyLeases, type MyLease } from '../../lib/complaints'
-import { formatDate, formatPeriod } from '../../lib/dates'
+import { formatDate } from '../../lib/dates'
 import { whatsAppLink } from '../../lib/site'
 
 export function MyHomePage() {
@@ -46,7 +46,7 @@ export function MyHomePage() {
 function NextInvoice() {
   const { data } = useMyInvoices()
   if (!data) return null
-  const unpaid = data.filter((v) => v.status === 'belum_bayar' || v.status === 'telat')
+  const unpaid = data.filter(isOpen)
   const next = unpaid.at(-1) // Daftarnya urut dari jatuh tempo paling baru.
   if (!next) {
     const waiting = data.some((v) => v.status === 'menunggu')
@@ -61,10 +61,11 @@ function NextInvoice() {
     <section className="flex flex-wrap items-center justify-between gap-5 rounded-card bg-ink p-6 text-white md:p-8">
       <div>
         <h2 className="text-white/75">
-          Tagihan {formatPeriod(next.period)}
+          {invoiceTitle(next)}
           {unpaid.length > 1 && `, dan ${unpaid.length - 1} lainnya`}
         </h2>
-        <p className="mt-1 text-3xl font-semibold tracking-tight">{formatRupiah(next.amount)}</p>
+        <p className="mt-1 text-3xl font-semibold tracking-tight">{next.paid > 0 && 'Sisa '}
+          {formatRupiah(next.remaining)}</p>
         <p className="mt-2 font-medium">
           {late ? 'Sudah lewat jatuh tempo' : 'Jatuh tempo'} {formatDate(next.due_date)}
         </p>
@@ -79,8 +80,8 @@ function NextInvoice() {
 function LeaseCard({ lease: l }: { lease: MyLease }) {
   const facts = [
     ['Sejak', formatDate(l.start_date)],
-    ['Sewa per bulan', formatRupiah(l.monthly_rent)],
-    ['Jatuh tempo', `Tanggal ${l.due_day}`],
+    ['Sewa per bulan', l.monthly_rent > 0 ? formatRupiah(l.monthly_rent) : 'Gratis'],
+    ...(l.monthly_rent > 0 ? [['Jatuh tempo', `Tanggal ${l.due_day}`]] : []),
     ...(l.deposit > 0 ? [['Deposit', formatRupiah(l.deposit)]] : []),
   ]
   return (

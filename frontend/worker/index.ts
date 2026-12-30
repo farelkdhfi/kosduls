@@ -1,6 +1,6 @@
 // Worker ini hanya menerima alamat /api/*. File website dilayani langsung oleh
 // Cloudflare. Karena API dan website berada di satu domain, cookie login bisa
-// memakai SameSite dan kita tidak perlu mengatur CORS.
+// memakai SameSite dan CORS tidak perlu diatur.
 type Env = {
   BACKEND_URL: string
   /** Sama dengan PROXY_SECRET di backend. Diisi lewat `wrangler secret put PROXY_SECRET`. */

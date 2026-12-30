@@ -12,7 +12,14 @@ import { addMonths, formatDate, formatPeriod, today } from '../../lib/dates'
 import { readNumber } from '../../lib/numbers'
 import { useExpenses, useSaveExpense, type Expense } from '../../lib/reports'
 
-const categories = ['Listrik', 'Air', 'Internet', 'Kebersihan', 'Perbaikan', 'Perlengkapan', 'Gaji', 'Pajak']
+const categories = ['Listrik', 'Air', 'Internet', 'Kebersihan', 'Perbaikan', 'Perlengkapan', 'Gaji', 'Pajak', 'Lainnya']
+
+const kinds = [
+  { value: '', label: 'Semua' },
+  { value: 'kos', label: 'Kos' },
+  { value: 'kontrakan', label: 'Kontrakan' },
+  { value: 'umum', label: 'Umum' },
+]
 
 export function ExpensesPage() {
   const [params, setParams] = useSearchParams()
@@ -21,8 +28,13 @@ export function ExpensesPage() {
   const chosen = params.get('bulan')
   const month = chosen === 'semua' ? '' : (months.find((m) => m === chosen) ?? current)
   const page = Math.max(1, Number.parseInt(params.get('hal') ?? '1') || 1)
-  const { data, error, refetch } = useExpenses(month, page)
+  const kind = kinds.find((k) => k.value === params.get('jenis'))?.value ?? ''
+  const { data, error, refetch } = useExpenses(month, kind, page)
   if (!data) return <AdminState title="Pengeluaran" error={error} onRetry={() => void refetch()} />
+  const go = (next: { bulan?: string; jenis?: string; hal?: string }) => {
+    const all = { bulan: month || 'semua', jenis: kind, ...next }
+    setParams(Object.entries(all).filter(([, v]) => v) as [string, string][])
+  }
   const meta = data.meta as PageMeta & { total_amount: number }
 
   return (
@@ -32,12 +44,19 @@ export function ExpensesPage() {
         <ExpenseDialog />
       </div>
       <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-        <div className="w-52">
-          <SelectField label="Bulan" value={month || 'semua'} onChange={(e) => setParams({ bulan: e.target.value })}>
+        <div className="grid grid-cols-2 gap-3">
+          <SelectField label="Bulan" value={month || 'semua'} onChange={(e) => go({ bulan: e.target.value })}>
             <option value="semua">Semua bulan</option>
             {months.map((m) => (
               <option key={m} value={m}>
                 {formatPeriod(m)}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Untuk" value={kind} onChange={(e) => go({ jenis: e.target.value })}>
+            {kinds.map((k) => (
+              <option key={k.value} value={k.value}>
+                {k.label}
               </option>
             ))}
           </SelectField>
@@ -49,7 +68,7 @@ export function ExpensesPage() {
       <div className="mt-6">
         <Card>
           {data.data.length === 0 ? (
-            <p className="text-muted">{month ? `Belum ada pengeluaran di ${formatPeriod(month)}.` : 'Belum ada pengeluaran yang dicatat.'}</p>
+            <p className="text-muted">{month || kind ? 'Tidak ada pengeluaran yang cocok dengan pilihan ini.' : 'Belum ada pengeluaran yang dicatat.'}</p>
           ) : (
             <ul className="-my-4 divide-y divide-line">
               {data.data.map((e) => (
@@ -72,7 +91,7 @@ export function ExpensesPage() {
           )}
         </Card>
       </div>
-      <Pagination page={page} pages={Math.ceil(meta.total / meta.per_page)} onChange={(hal) => setParams({ bulan: month || 'semua', hal: String(hal) })} />
+      <Pagination page={page} pages={Math.ceil(meta.total / meta.per_page)} onChange={(hal) => go({ hal: String(hal) })} />
     </div>
   )
 }
