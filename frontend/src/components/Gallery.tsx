@@ -7,7 +7,7 @@ export function Gallery({ photos }: { photos: UnitDetail['photos'] }) {
 
   return (
     <div>
-      <img src={current.url} alt={current.alt_text} className="h-64 w-full rounded-stage bg-surface object-cover sm:h-96 lg:h-[32rem]" />
+      <img src={current.url} alt={current.alt_text} className="aspect-[4/3] max-h-[34rem] w-full rounded-stage bg-surface object-contain" />
       {photos.length > 1 && (
         <ul className="mt-3 flex gap-3 overflow-x-auto p-1">
           {photos.map((photo, i) => (

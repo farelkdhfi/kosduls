@@ -2,14 +2,14 @@ import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { ButtonLink } from '../components/ButtonLink'
 import { Faq } from '../components/Faq'
-import { KontrakanIllustration, KosIllustration } from '../components/illustrations'
+import { SiteImage } from '../components/SiteImage'
 import { UnitGrid } from '../components/UnitCard'
-import { useUnits } from '../lib/catalog'
+import { useUnits, type SiteSlot } from '../lib/catalog'
 import { faqItems } from '../lib/faq'
 
-const choices = [
-  { to: '/cari?tipe=kos', title: 'Kamar kos', text: 'Sewa per kamar', Art: KosIllustration },
-  { to: '/cari?tipe=kontrakan', title: 'Rumah kontrakan', text: 'Sewa satu rumah', Art: KontrakanIllustration },
+const choices: { to: string; title: string; text: string; slot: SiteSlot }[] = [
+  { to: '/cari?tipe=kos', title: 'Kamar kos', text: 'Sewa per kamar', slot: 'kos' },
+  { to: '/cari?tipe=kontrakan', title: 'Rumah kontrakan', text: 'Sewa satu rumah', slot: 'kontrakan' },
 ]
 
 const steps = [
@@ -32,9 +32,9 @@ export function HomePage() {
             Lihat harga dan fasilitasnya di sini, lalu datang survei sebelum memutuskan.
           </p>
           <div className="mt-10 grid gap-3 sm:grid-cols-2">
-            {choices.map(({ to, title, text, Art }) => (
+            {choices.map(({ to, title, text, slot }) => (
               <Link key={to} to={to} className="group overflow-hidden rounded-card bg-surface">
-                <Art className="aspect-[8/5] w-full" />
+                <SiteImage slot={slot} className="aspect-[8/5] w-full" />
                 <span className="flex items-center justify-between gap-3 p-4">
                   <span>
                     <span className="block font-semibold">{title}</span>
@@ -48,10 +48,7 @@ export function HomePage() {
             ))}
           </div>
         </div>
-        <KosIllustration
-          title="Bangunan kos dua lantai dengan satu pintu kamar terbuka"
-          className="h-80 w-full rounded-stage sm:h-[28rem] lg:h-[40rem]"
-        />
+        <SiteImage slot="utama" className="aspect-[4/5] w-full rounded-stage sm:aspect-auto sm:h-[28rem] lg:aspect-[4/5] lg:h-auto lg:self-center" />
       </section>
 
       <AvailableUnits />

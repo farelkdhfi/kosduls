@@ -28,7 +28,7 @@ export function AccountLayout({ nav, label }: { nav: NavItem[]; label: string })
               {open ? <X /> : <Menu />}
             </button>
           </div>
-          <nav id="menu-akun" aria-label={label} className={`${open ? 'grid' : 'hidden'} mt-4 gap-1 lg:mt-8 lg:grid`}>
+          <nav id="menu-akun" aria-label={label} className={`${open ? 'grid' : 'hidden'} mt-4 gap-1 lg:my-8 lg:grid`}>
             {nav.map(({ to, label, icon: Icon }, i) => (
               <NavLink
                 key={to}
