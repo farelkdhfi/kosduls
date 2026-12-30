@@ -13,7 +13,7 @@ Alamat dasar: `/api/v1`. Backend dan frontend mengikuti dokumen ini. Kalau perlu
 | Status | Arti |
 |---|---|
 | 401 | Belum login |
-| 403 | Login, tapi tidak berhak |
+| 403 | Login, tapi tidak berhak. `direct_access`: di produksi, API dibuka tanpa lewat alamat website |
 | 404 | Tidak ada, atau bukan milik penyewa ini |
 | 409 | Bentrok, misalnya unit sudah terisi |
 | 422 | Isian salah |

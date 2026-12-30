@@ -290,8 +290,19 @@ func TestCrossSiteRequestsAreRejected(t *testing.T) {
 	c.want(200, "", "POST", "/auth/login", body)
 }
 
+func TestProductionOnlyAcceptsTheProxy(t *testing.T) {
+	c := newClient(t, config.Config{Env: "production", PublicOrigin: "https://kosduls.com", ProxySecret: testSecret}, newStore())
+	c.want(200, "", "GET", "/health", "")
+	c.want(403, "direct_access", "GET", "/auth/me", "")
+	c.headers[proxySecretHeader] = "tebakan"
+	c.want(403, "direct_access", "GET", "/auth/me", "")
+	c.headers[proxySecretHeader] = testSecret
+	c.want(401, "not_logged_in", "GET", "/auth/me", "")
+}
+
 func TestProductionCookie(t *testing.T) {
 	c := newClient(t, config.Config{Env: "production", PublicOrigin: "https://kosduls.com", ProxySecret: testSecret}, newStore())
+	c.headers[proxySecretHeader] = testSecret
 	c.want(200, "", "POST", "/auth/login", credentials("pemilik@contoh.id", goodPassword))
 	if c.cookie.Name != "__Host-kosduls_session" || !c.cookie.Secure || c.cookie.Domain != "" {
 		t.Errorf("cookie production salah: %+v", c.cookie)

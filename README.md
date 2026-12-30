@@ -4,7 +4,7 @@ Website untuk mencari, menyewa, dan mengelola kos serta kontrakan.
 
 | Bagian | Teknologi | Tempat jalan |
 |---|---|---|
-| `backend/` | Go, Gin, pgx, sqlc, goose | Google Cloud Run |
+| `backend/` | Go, Gin, pgx, sqlc, goose | Render |
 | `frontend/` | React, TypeScript, Vite, Tailwind CSS | Cloudflare Workers |
 | Database | PostgreSQL | Neon |
 | Foto | Cloudinary | Cloudinary |
@@ -48,15 +48,17 @@ Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file
 
 ## Keputusan teknis
 
-- **Satu domain untuk website dan API.** Worker di Cloudflare meneruskan `/api/*` ke Cloud Run. Cookie login jadi lebih sederhana dan tidak perlu CORS.
+- **Satu domain untuk website dan API.** Worker di Cloudflare meneruskan `/api/*` ke backend. Cookie login jadi lebih sederhana dan tidak perlu CORS.
 - **Status "terisi" dan "lunas" dihitung, tidak disimpan.** Sumbernya sewa aktif dan pembayaran yang diterima, jadi tidak ada dua data yang bisa saling berbeda.
 - **Filter pencarian disimpan di alamat halaman.** Hasil pencarian bisa dibagikan, dan tombol kembali di browser tetap berfungsi.
 - **Aturan penting dijaga database.** Satu unit hanya punya satu sewa aktif, dan satu tagihan hanya punya satu pembayaran yang menunggu atau diterima, walau permintaan datang bersamaan.
 - **Sesi disimpan di database, bukan JWT.** Keluar, ganti password, dan menonaktifkan akun langsung berlaku di semua perangkat.
-- **Percobaan login dibatasi lewat database**, karena Cloud Run bisa menjalankan beberapa instance yang tidak berbagi memori.
+- **Percobaan login dibatasi lewat database**, karena hitungan di memori hilang setiap kali server dimulai ulang.
 - **Foto dikecilkan di browser sebelum diunggah.** Unggahan lebih cepat di sinyal lemah, dan lokasi GPS di dalam foto ikut hilang.
 - **Harga dan jatuh tempo disalin ke data sewa.** Mengubah harga kamar atau pengaturan tidak mengubah sewa yang sedang berjalan.
-- **Tagihan dibuat saat halamannya dibuka, bukan lewat jadwal.** Cloud Run mati saat tidak ada pengunjung, sedangkan perintah pembuatannya aman dijalankan berkali-kali.
+- **Tagihan dibuat saat halamannya dibuka, bukan lewat jadwal.** Server gratis di Render mati saat tidak ada pengunjung, sedangkan perintah pembuatannya aman dijalankan berkali-kali.
 - **Bukti bayar dan foto keluhan tidak punya alamat publik.** Gambarnya diambil lewat backend setelah pemiliknya diperiksa.
 - **Laporan diunduh sebagai Excel, bukan CSV.** Pemisah kolom CSV tergantung pengaturan bahasa komputer, jadi sering berantakan saat dibuka.
+- **Di produksi, backend hanya menerima permintaan dari worker.** Buktinya `PROXY_SECRET`. Tanpa itu, alamat IP pengunjung tidak bisa dipercaya dan batas percobaan login bisa dilewati.
+- **Halaman pemilik dan penyewa diunduh terpisah**, jadi pencari kos tidak ikut mengunduh kodenya.
 - **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.

@@ -121,7 +121,7 @@ func (f checker) phone(field, value string) string {
 	return phone
 }
 
-// Kos dan pemiliknya ada di zona WIB, sedangkan server Cloud Run memakai UTC.
+// Kos dan pemiliknya ada di zona WIB, sedangkan server hosting memakai UTC.
 // Tanpa ini, "hari ini" salah setiap pukul 00.00 sampai 07.00.
 var wib = time.FixedZone("WIB", 7*60*60)
 

@@ -291,11 +291,28 @@ func (s *Server) sameSiteOnly() gin.HandlerFunc {
 	}
 }
 
+func (s *Server) fromProxy(c *gin.Context) bool {
+	secret := c.GetHeader(proxySecretHeader)
+	return s.cfg.ProxySecret != "" && subtle.ConstantTimeCompare([]byte(secret), []byte(s.cfg.ProxySecret)) == 1
+}
+
+// proxyOnly menolak permintaan yang langsung ke alamat backend tanpa lewat
+// worker. Kalau PROXY_SECRET di worker lupa diisi, ini juga membuatnya langsung
+// ketahuan. Tanpa ini, semua pengunjung terhitung sebagai satu alamat IP dan
+// ikut kena batas percobaan orang lain.
+func (s *Server) proxyOnly() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if s.cfg.IsProduction() && !s.fromProxy(c) && !strings.HasPrefix(c.FullPath(), "/api/v1/health") {
+			respondError(c, http.StatusForbidden, "direct_access", "Buka lewat alamat website.")
+		}
+	}
+}
+
 // clientIP hanya percaya alamat IP dari worker kita, yang dibuktikan dengan
 // rahasia bersama. Selain itu, dipakai alamat koneksi langsungnya.
 func (s *Server) clientIP(c *gin.Context) netip.Addr {
 	raw := c.RemoteIP()
-	if secret := c.GetHeader(proxySecretHeader); s.cfg.ProxySecret != "" && subtle.ConstantTimeCompare([]byte(secret), []byte(s.cfg.ProxySecret)) == 1 {
+	if s.fromProxy(c) {
 		raw = c.GetHeader(clientIPHeader)
 	}
 	addr, err := netip.ParseAddr(raw)
