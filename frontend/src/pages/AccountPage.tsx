@@ -51,6 +51,7 @@ export function AccountPage() {
             label="Ulangi password baru"
             name="repeat"
             autoComplete="new-password"
+            onChange={() => setMismatch(false)}
             error={mismatch ? 'Belum sama dengan password baru.' : undefined}
           />
           <SubmitButton pending={change.isPending}>Ganti password</SubmitButton>

@@ -40,7 +40,7 @@ function SiteImageForm({ place, custom }: { place: Place; custom: boolean }) {
   const { slot, title, text, ratio, frame } = place
   const path = `/admin/site-images/${slot}`
   const send = useSendPhoto()
-  const reset = useRemove()
+  const reset = useRemove('Gambar kembali ke bawaan')
   const [image, setImage] = useState<ImageBitmap | null>(null)
 
   async function pick(file: File) {
@@ -77,7 +77,7 @@ function SiteImageForm({ place, custom }: { place: Place; custom: boolean }) {
               action="Pakai bawaan"
               pending={reset.isPending}
               error={reset.error}
-              onConfirm={() => reset.mutate(path)}
+              onConfirm={(close) => reset.mutate(path, { onSuccess: close })}
             />
           )}
         </div>
