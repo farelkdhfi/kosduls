@@ -2,7 +2,7 @@
 
 Website untuk mencari, menyewa, dan mengelola kos serta kontrakan.
 
-**Website:** https://kosduls.farelkdhfi.workers.dev
+**Website:** https://kosduls.sewakos.workers.dev
 
 | Bagian | Teknologi | Tempat jalan |
 |---|---|---|
