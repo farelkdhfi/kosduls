@@ -99,7 +99,7 @@ Frontend:
 2. Nomor telepon disamakan bentuknya oleh `parsePhone` sebelum disimpan, jadi nomor yang sama tidak bisa mengirim permintaan ganda dengan cara penulisan berbeda.
 3. Password awal penyewa dibuat acak dan hanya muncul sekali. Yang tersimpan cuma hash-nya, jadi pemilik pun tidak bisa melihatnya lagi.
 4. Yang mencegah satu kamar disewa dua kali adalah unique index di database. Tes `TestOnlyOneLeaseWinsAtTheSameTime` mengirim 8 permintaan bersamaan untuk membuktikannya.
-5. Tanggal dihitung dalam WIB, karena server Cloud Run memakai UTC yang tertinggal 7 jam.
+5. Tanggal dihitung dalam WIB, karena server hosting memakai UTC yang tertinggal 7 jam.
 
 ## Pertanyaan latihan wawancara
 
