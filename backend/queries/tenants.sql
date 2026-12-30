@@ -36,8 +36,8 @@ ORDER BY property_name, name, id;
 -- name: CreateLease :one
 -- Tidak ada baris yang kembali kalau akunnya bukan penyewa aktif, atau
 -- huniannya tidak ada atau sedang diperbaiki.
-INSERT INTO leases (unit_id, tenant_id, start_date, monthly_rent, deposit, due_day)
-SELECT u.id, t.id, sqlc.arg('start_date')::date, sqlc.arg('monthly_rent')::bigint, sqlc.arg('deposit')::bigint, sqlc.arg('due_day')::smallint
+INSERT INTO leases (unit_id, tenant_id, start_date, monthly_rent, deposit, due_day, billing_start)
+SELECT u.id, t.id, sqlc.arg('start_date')::date, sqlc.arg('monthly_rent')::bigint, sqlc.arg('deposit')::bigint, sqlc.arg('due_day')::smallint, sqlc.arg('billing_start')::date
 FROM units u, users t
 WHERE u.id = sqlc.arg('unit_id') AND NOT u.under_maintenance
   AND t.id = sqlc.arg('tenant_id') AND t.role = 'tenant' AND t.is_active
@@ -47,8 +47,15 @@ RETURNING id;
 SELECT * FROM leases WHERE id = $1;
 
 -- name: UpdateLease :execrows
-UPDATE leases SET monthly_rent = $2, deposit = $3, due_day = $4, updated_at = now()
-WHERE id = $1 AND is_active;
+-- Penghuni gratis yang mulai membayar ditagih sejak bulan ini, bukan sejak ia masuk.
+UPDATE leases
+SET billing_start = CASE
+        WHEN monthly_rent = 0 AND sqlc.arg('monthly_rent')::bigint > 0
+        THEN greatest(billing_start, date_trunc('month', sqlc.arg('today')::date::timestamp)::date)
+        ELSE billing_start
+    END,
+    monthly_rent = sqlc.arg('monthly_rent')::bigint, deposit = sqlc.arg('deposit')::bigint, due_day = sqlc.arg('due_day')::smallint, updated_at = now()
+WHERE id = sqlc.arg('id') AND is_active;
 
 -- name: EndLease :execrows
 UPDATE leases SET is_active = FALSE, end_date = $2, updated_at = now()

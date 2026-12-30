@@ -12,7 +12,7 @@ import (
 )
 
 const getCatalogUnit = `-- name: GetCatalogUnit :one
-SELECT id, slug, name, description, monthly_price, size_m2, created_at, status, facility_slugs, facility_names, property_id, property_slug, property_name, property_type, property_description, occupant_policy, address, city, latitude, longitude, rules, is_published, under_maintenance, cover_public_id FROM unit_catalog
+SELECT id, slug, name, category, description, monthly_price, size_m2, created_at, status, facility_slugs, facility_names, property_id, property_slug, property_name, property_type, property_description, occupant_policy, address, city, latitude, longitude, rules, is_published, under_maintenance, cover_public_id FROM unit_catalog
 WHERE slug = $1 AND is_published
 `
 
@@ -23,6 +23,7 @@ func (q *Queries) GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog,
 		&i.ID,
 		&i.Slug,
 		&i.Name,
+		&i.Category,
 		&i.Description,
 		&i.MonthlyPrice,
 		&i.SizeM2,
@@ -50,14 +51,14 @@ func (q *Queries) GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog,
 
 const listCatalog = `-- name: ListCatalog :many
 SELECT
-    slug, name, monthly_price, size_m2, status, facility_slugs, facility_names,
+    slug, name, category, monthly_price, size_m2, status, facility_slugs, facility_names,
     property_slug, property_name, property_type, occupant_policy, city, latitude, longitude,
     cover_public_id,
     count(*) OVER () AS total
 FROM unit_catalog
 WHERE is_published
   AND ($1::text IS NULL
-       OR strpos(lower(concat_ws(' ', name, property_name, address, city)), lower($1)) > 0)
+       OR strpos(lower(concat_ws(' ', name, category, property_name, address, city)), lower($1)) > 0)
   AND ($2::property_type IS NULL OR property_type = $2)
   AND ($3::occupant_policy IS NULL OR occupant_policy = $3)
   AND ($4::bigint IS NULL OR monthly_price >= $4)
@@ -88,6 +89,7 @@ type ListCatalogParams struct {
 type ListCatalogRow struct {
 	Slug           string         `json:"slug"`
 	Name           string         `json:"name"`
+	Category       string         `json:"category"`
 	MonthlyPrice   int64          `json:"monthly_price"`
 	SizeM2         pgtype.Int4    `json:"size_m2"`
 	Status         string         `json:"status"`
@@ -128,6 +130,7 @@ func (q *Queries) ListCatalog(ctx context.Context, arg ListCatalogParams) ([]Lis
 		if err := rows.Scan(
 			&i.Slug,
 			&i.Name,
+			&i.Category,
 			&i.MonthlyPrice,
 			&i.SizeM2,
 			&i.Status,

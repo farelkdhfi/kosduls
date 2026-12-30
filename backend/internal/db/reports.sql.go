@@ -17,7 +17,7 @@ SELECT
     (SELECT count(*) FROM unit_catalog WHERE status = 'terisi') AS occupied,
     (SELECT count(*) FROM unit_catalog WHERE status = 'perbaikan') AS maintenance,
     (SELECT count(*) FROM invoice_overview WHERE status = 'telat') AS overdue_count,
-    (SELECT coalesce(sum(amount), 0) FROM invoice_overview WHERE status = 'telat')::bigint AS overdue_amount,
+    (SELECT coalesce(sum(remaining), 0) FROM invoice_overview WHERE status = 'telat')::bigint AS overdue_amount,
     (SELECT count(*) FROM payments WHERE status = 'menunggu') AS pending_payments,
     (SELECT count(*) FROM inquiries WHERE status = 'baru') AS new_inquiries,
     (SELECT count(*) FROM complaints WHERE status = 'baru') AS new_complaints
@@ -57,8 +57,8 @@ SELECT
     coalesce(
         CASE a.entity_type
             WHEN 'lease' THEN (SELECT te.name || ', ' || u.name FROM leases l JOIN users te ON te.id = l.tenant_id JOIN units u ON u.id = l.unit_id WHERE l.id = a.entity_id)
-            WHEN 'invoice' THEN (SELECT o.tenant_name || ', ' || to_char(o.period, 'MM-YYYY') FROM invoice_overview o WHERE o.id = a.entity_id)
-            WHEN 'payment' THEN (SELECT o.tenant_name || ', ' || to_char(o.period, 'MM-YYYY') FROM payments pay JOIN invoice_overview o ON o.id = pay.invoice_id WHERE pay.id = a.entity_id)
+            WHEN 'invoice' THEN (SELECT o.tenant_name || ', ' || coalesce(nullif(o.description, ''), to_char(o.period, 'MM-YYYY')) FROM invoice_overview o WHERE o.id = a.entity_id)
+            WHEN 'payment' THEN (SELECT o.tenant_name || ', ' || coalesce(nullif(o.description, ''), to_char(o.period, 'MM-YYYY')) FROM payments pay JOIN invoice_overview o ON o.id = pay.invoice_id WHERE pay.id = a.entity_id)
         END,
         nullif(a.details ->> 'name', ''),
         CASE a.entity_type
@@ -120,39 +120,56 @@ func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]L
 }
 
 const reportByMonth = `-- name: ReportByMonth :many
-SELECT
-    m.month::date AS month,
-    (SELECT coalesce(sum(i.amount), 0)
-     FROM payments pay
-     JOIN invoices i ON i.id = pay.invoice_id
-     JOIN leases l ON l.id = i.lease_id
-     JOIN units u ON u.id = l.unit_id
-     WHERE pay.status = 'diterima' AND pay.paid_on >= m.month AND pay.paid_on < m.month + interval '1 month'
-       AND ($1::bigint IS NULL OR u.property_id = $1))::bigint AS income,
-    (SELECT coalesce(sum(e.amount), 0)
-     FROM expenses e
-     WHERE e.spent_on >= m.month AND e.spent_on < m.month + interval '1 month'
-       AND ($1::bigint IS NULL OR e.property_id = $1))::bigint AS expenses
-FROM generate_series($2::date::timestamp, $3::date::timestamp, interval '1 month') AS m(month)
-ORDER BY m.month
+SELECT e.month::date AS month, e.segment::text AS segment,
+       sum(e.billed)::bigint AS billed, sum(e.remaining)::bigint AS remaining, sum(e.income)::bigint AS income, sum(e.expenses)::bigint AS expenses
+FROM (
+    SELECT date_trunc('month', pay.paid_on::timestamp) AS month, o.property_type::text AS segment, o.property_id,
+           0 AS billed, 0 AS remaining, pay.amount AS income, 0 AS expenses
+    FROM payments pay
+    JOIN invoice_overview o ON o.id = pay.invoice_id
+    WHERE pay.status = 'diterima' AND pay.paid_on BETWEEN $1::date AND $2::date
+    UNION ALL
+    SELECT date_trunc('month', o.due_date::timestamp), o.property_type::text, o.property_id, o.amount, o.remaining, 0, 0
+    FROM invoice_overview o
+    WHERE o.status <> 'dibatalkan' AND o.due_date BETWEEN $1::date AND $2::date
+    UNION ALL
+    SELECT date_trunc('month', x.spent_on::timestamp), coalesce(p.type::text, 'umum'), x.property_id, 0, 0, 0, x.amount
+    FROM expenses x
+    LEFT JOIN properties p ON p.id = x.property_id
+    WHERE x.spent_on BETWEEN $1::date AND $2::date
+) e
+WHERE ($3::text IS NULL OR e.segment = $3)
+  AND ($4::bigint IS NULL OR e.property_id = $4)
+GROUP BY e.month, e.segment
+ORDER BY e.month, e.segment
 `
 
 type ReportByMonthParams struct {
-	PropertyID pgtype.Int8 `json:"property_id"`
-	FirstMonth pgtype.Date `json:"first_month"`
-	LastMonth  pgtype.Date `json:"last_month"`
+	FirstDay     pgtype.Date `json:"first_day"`
+	LastDay      pgtype.Date `json:"last_day"`
+	PropertyType pgtype.Text `json:"property_type"`
+	PropertyID   pgtype.Int8 `json:"property_id"`
 }
 
 type ReportByMonthRow struct {
-	Month    pgtype.Date `json:"month"`
-	Income   int64       `json:"income"`
-	Expenses int64       `json:"expenses"`
+	Month     pgtype.Date `json:"month"`
+	Segment   string      `json:"segment"`
+	Billed    int64       `json:"billed"`
+	Remaining int64       `json:"remaining"`
+	Income    int64       `json:"income"`
+	Expenses  int64       `json:"expenses"`
 }
 
-// Pemasukan dihitung di bulan uangnya diterima, bukan bulan tagihannya. Bulan
-// tanpa transaksi tetap muncul dengan nilai nol.
+// Pemasukan dihitung di tanggal uangnya diterima, pengeluaran di tanggal uangnya
+// keluar, dan tagihan di tanggal jatuh temponya. Pengeluaran tanpa properti masuk
+// ke kelompok "umum".
 func (q *Queries) ReportByMonth(ctx context.Context, arg ReportByMonthParams) ([]ReportByMonthRow, error) {
-	rows, err := q.db.Query(ctx, reportByMonth, arg.PropertyID, arg.FirstMonth, arg.LastMonth)
+	rows, err := q.db.Query(ctx, reportByMonth,
+		arg.FirstDay,
+		arg.LastDay,
+		arg.PropertyType,
+		arg.PropertyID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +177,14 @@ func (q *Queries) ReportByMonth(ctx context.Context, arg ReportByMonthParams) ([
 	items := []ReportByMonthRow{}
 	for rows.Next() {
 		var i ReportByMonthRow
-		if err := rows.Scan(&i.Month, &i.Income, &i.Expenses); err != nil {
+		if err := rows.Scan(
+			&i.Month,
+			&i.Segment,
+			&i.Billed,
+			&i.Remaining,
+			&i.Income,
+			&i.Expenses,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -171,64 +195,258 @@ func (q *Queries) ReportByMonth(ctx context.Context, arg ReportByMonthParams) ([
 	return items, nil
 }
 
-const reportTransactions = `-- name: ReportTransactions :many
-SELECT t.happened_on::date AS happened_on, t.kind::text AS kind, t.property_name::text AS property_name,
-       t.description::text AS description, t.reference::text AS reference, t.amount::bigint AS amount
-FROM (
-    SELECT pay.paid_on AS happened_on, 'Pemasukan' AS kind, p.id AS property_id, p.name AS property_name,
-           'Sewa ' || u.name || ', ' || te.name || ', ' || to_char(i.period, 'MM-YYYY') AS description,
-           coalesce(pay.receipt_number, '') AS reference, i.amount AS amount, pay.id AS id
+const reportByUnit = `-- name: ReportByUnit :many
+SELECT u.id, u.name, u.category, p.name AS property_name, p.type AS property_type,
+       coalesce(bill.billed, 0)::bigint AS billed, coalesce(bill.remaining, 0)::bigint AS remaining, coalesce(cash.income, 0)::bigint AS income
+FROM units u
+JOIN properties p ON p.id = u.property_id
+LEFT JOIN (
+    SELECT o.unit_id, sum(o.amount) AS billed, sum(o.remaining) AS remaining
+    FROM invoice_overview o
+    WHERE o.status <> 'dibatalkan' AND o.due_date BETWEEN $1::date AND $2::date
+    GROUP BY o.unit_id
+) bill ON bill.unit_id = u.id
+LEFT JOIN (
+    SELECT o.unit_id, sum(pay.amount) AS income
     FROM payments pay
-    JOIN invoices i ON i.id = pay.invoice_id
-    JOIN leases l ON l.id = i.lease_id
-    JOIN users te ON te.id = l.tenant_id
-    JOIN units u ON u.id = l.unit_id
-    JOIN properties p ON p.id = u.property_id
-    WHERE pay.status = 'diterima'
-    UNION ALL
-    SELECT e.spent_on, 'Pengeluaran', e.property_id, coalesce(p.name, 'Umum'),
-           e.category || CASE WHEN e.description = '' THEN '' ELSE ': ' || e.description END, '', e.amount, e.id
-    FROM expenses e
-    LEFT JOIN properties p ON p.id = e.property_id
-) t
-WHERE t.happened_on >= $1::date
-  AND t.happened_on < ($2::date + interval '1 month')
-  AND ($3::bigint IS NULL OR t.property_id = $3)
-ORDER BY t.happened_on, t.kind, t.id
+    JOIN invoice_overview o ON o.id = pay.invoice_id
+    WHERE pay.status = 'diterima' AND pay.paid_on BETWEEN $1::date AND $2::date
+    GROUP BY o.unit_id
+) cash ON cash.unit_id = u.id
+WHERE ($3::property_type IS NULL OR p.type = $3)
+  AND ($4::bigint IS NULL OR p.id = $4)
+ORDER BY p.type, p.name, u.name, u.id
 `
 
-type ReportTransactionsParams struct {
-	FirstMonth pgtype.Date `json:"first_month"`
-	LastMonth  pgtype.Date `json:"last_month"`
-	PropertyID pgtype.Int8 `json:"property_id"`
+type ReportByUnitParams struct {
+	FirstDay     pgtype.Date      `json:"first_day"`
+	LastDay      pgtype.Date      `json:"last_day"`
+	PropertyType NullPropertyType `json:"property_type"`
+	PropertyID   pgtype.Int8      `json:"property_id"`
 }
 
-type ReportTransactionsRow struct {
-	HappenedOn   pgtype.Date `json:"happened_on"`
-	Kind         string      `json:"kind"`
-	PropertyName string      `json:"property_name"`
-	Description  string      `json:"description"`
-	Reference    string      `json:"reference"`
-	Amount       int64       `json:"amount"`
+type ReportByUnitRow struct {
+	ID           int64        `json:"id"`
+	Name         string       `json:"name"`
+	Category     string       `json:"category"`
+	PropertyName string       `json:"property_name"`
+	PropertyType PropertyType `json:"property_type"`
+	Billed       int64        `json:"billed"`
+	Remaining    int64        `json:"remaining"`
+	Income       int64        `json:"income"`
 }
 
-// Rincian untuk file Excel, dari yang paling lama.
-func (q *Queries) ReportTransactions(ctx context.Context, arg ReportTransactionsParams) ([]ReportTransactionsRow, error) {
-	rows, err := q.db.Query(ctx, reportTransactions, arg.FirstMonth, arg.LastMonth, arg.PropertyID)
+func (q *Queries) ReportByUnit(ctx context.Context, arg ReportByUnitParams) ([]ReportByUnitRow, error) {
+	rows, err := q.db.Query(ctx, reportByUnit,
+		arg.FirstDay,
+		arg.LastDay,
+		arg.PropertyType,
+		arg.PropertyID,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ReportTransactionsRow{}
+	items := []ReportByUnitRow{}
 	for rows.Next() {
-		var i ReportTransactionsRow
+		var i ReportByUnitRow
 		if err := rows.Scan(
-			&i.HappenedOn,
-			&i.Kind,
+			&i.ID,
+			&i.Name,
+			&i.Category,
 			&i.PropertyName,
+			&i.PropertyType,
+			&i.Billed,
+			&i.Remaining,
+			&i.Income,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportExpenses = `-- name: ReportExpenses :many
+SELECT e.spent_on, coalesce(p.name, 'Umum')::text AS property_name, e.category, e.description, e.amount
+FROM expenses e
+LEFT JOIN properties p ON p.id = e.property_id
+WHERE e.spent_on BETWEEN $1::date AND $2::date
+  AND ($3::property_type IS NULL OR p.type = $3)
+  AND ($4::bigint IS NULL OR p.id = $4)
+ORDER BY e.spent_on, e.id
+`
+
+type ReportExpensesParams struct {
+	FirstDay     pgtype.Date      `json:"first_day"`
+	LastDay      pgtype.Date      `json:"last_day"`
+	PropertyType NullPropertyType `json:"property_type"`
+	PropertyID   pgtype.Int8      `json:"property_id"`
+}
+
+type ReportExpensesRow struct {
+	SpentOn      pgtype.Date `json:"spent_on"`
+	PropertyName string      `json:"property_name"`
+	Category     string      `json:"category"`
+	Description  string      `json:"description"`
+	Amount       int64       `json:"amount"`
+}
+
+func (q *Queries) ReportExpenses(ctx context.Context, arg ReportExpensesParams) ([]ReportExpensesRow, error) {
+	rows, err := q.db.Query(ctx, reportExpenses,
+		arg.FirstDay,
+		arg.LastDay,
+		arg.PropertyType,
+		arg.PropertyID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportExpensesRow{}
+	for rows.Next() {
+		var i ReportExpensesRow
+		if err := rows.Scan(
+			&i.SpentOn,
+			&i.PropertyName,
+			&i.Category,
 			&i.Description,
-			&i.Reference,
 			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportInvoices = `-- name: ReportInvoices :many
+SELECT o.due_date, o.period, o.description, o.unit_name, o.property_name, o.tenant_name, o.amount, o.paid, o.remaining, o.status
+FROM invoice_overview o
+WHERE o.status <> 'dibatalkan' AND o.due_date BETWEEN $1::date AND $2::date
+  AND ($3::property_type IS NULL OR o.property_type = $3)
+  AND ($4::bigint IS NULL OR o.property_id = $4)
+ORDER BY o.due_date, o.property_name, o.unit_name, o.id
+`
+
+type ReportInvoicesParams struct {
+	FirstDay     pgtype.Date      `json:"first_day"`
+	LastDay      pgtype.Date      `json:"last_day"`
+	PropertyType NullPropertyType `json:"property_type"`
+	PropertyID   pgtype.Int8      `json:"property_id"`
+}
+
+type ReportInvoicesRow struct {
+	DueDate      pgtype.Date `json:"due_date"`
+	Period       pgtype.Date `json:"period"`
+	Description  string      `json:"description"`
+	UnitName     string      `json:"unit_name"`
+	PropertyName string      `json:"property_name"`
+	TenantName   string      `json:"tenant_name"`
+	Amount       int64       `json:"amount"`
+	Paid         int64       `json:"paid"`
+	Remaining    int64       `json:"remaining"`
+	Status       string      `json:"status"`
+}
+
+func (q *Queries) ReportInvoices(ctx context.Context, arg ReportInvoicesParams) ([]ReportInvoicesRow, error) {
+	rows, err := q.db.Query(ctx, reportInvoices,
+		arg.FirstDay,
+		arg.LastDay,
+		arg.PropertyType,
+		arg.PropertyID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportInvoicesRow{}
+	for rows.Next() {
+		var i ReportInvoicesRow
+		if err := rows.Scan(
+			&i.DueDate,
+			&i.Period,
+			&i.Description,
+			&i.UnitName,
+			&i.PropertyName,
+			&i.TenantName,
+			&i.Amount,
+			&i.Paid,
+			&i.Remaining,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportPayments = `-- name: ReportPayments :many
+SELECT pay.paid_on, pay.method, pay.amount, pay.note, coalesce(pay.receipt_number, '')::text AS receipt_number,
+       o.period, o.description, o.unit_name, o.property_name, o.tenant_name
+FROM payments pay
+JOIN invoice_overview o ON o.id = pay.invoice_id
+WHERE pay.status = 'diterima' AND pay.paid_on BETWEEN $1::date AND $2::date
+  AND ($3::property_type IS NULL OR o.property_type = $3)
+  AND ($4::bigint IS NULL OR o.property_id = $4)
+ORDER BY pay.paid_on, pay.id
+`
+
+type ReportPaymentsParams struct {
+	FirstDay     pgtype.Date      `json:"first_day"`
+	LastDay      pgtype.Date      `json:"last_day"`
+	PropertyType NullPropertyType `json:"property_type"`
+	PropertyID   pgtype.Int8      `json:"property_id"`
+}
+
+type ReportPaymentsRow struct {
+	PaidOn        pgtype.Date   `json:"paid_on"`
+	Method        PaymentMethod `json:"method"`
+	Amount        int64         `json:"amount"`
+	Note          string        `json:"note"`
+	ReceiptNumber string        `json:"receipt_number"`
+	Period        pgtype.Date   `json:"period"`
+	Description   string        `json:"description"`
+	UnitName      string        `json:"unit_name"`
+	PropertyName  string        `json:"property_name"`
+	TenantName    string        `json:"tenant_name"`
+}
+
+func (q *Queries) ReportPayments(ctx context.Context, arg ReportPaymentsParams) ([]ReportPaymentsRow, error) {
+	rows, err := q.db.Query(ctx, reportPayments,
+		arg.FirstDay,
+		arg.LastDay,
+		arg.PropertyType,
+		arg.PropertyID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReportPaymentsRow{}
+	for rows.Next() {
+		var i ReportPaymentsRow
+		if err := rows.Scan(
+			&i.PaidOn,
+			&i.Method,
+			&i.Amount,
+			&i.Note,
+			&i.ReceiptNumber,
+			&i.Period,
+			&i.Description,
+			&i.UnitName,
+			&i.PropertyName,
+			&i.TenantName,
 		); err != nil {
 			return nil, err
 		}

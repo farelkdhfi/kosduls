@@ -3,8 +3,9 @@ SELECT e.id, e.property_id, coalesce(p.name, '')::text AS property_name, e.categ
        count(*) OVER () AS total, (sum(e.amount) OVER ())::bigint AS total_amount
 FROM expenses e
 LEFT JOIN properties p ON p.id = e.property_id
-WHERE sqlc.narg('month')::date IS NULL
-   OR (e.spent_on >= sqlc.narg('month') AND e.spent_on < sqlc.narg('month') + interval '1 month')
+WHERE (sqlc.narg('month')::date IS NULL
+       OR (e.spent_on >= sqlc.narg('month') AND e.spent_on < sqlc.narg('month') + interval '1 month'))
+  AND (sqlc.narg('segment')::text IS NULL OR coalesce(p.type::text, 'umum') = sqlc.narg('segment'))
 ORDER BY e.spent_on DESC, e.id DESC
 LIMIT sqlc.arg('page_limit') OFFSET sqlc.arg('page_offset');
 

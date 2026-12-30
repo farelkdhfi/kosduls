@@ -58,7 +58,7 @@ func TestSettings(t *testing.T) {
 	if got := data[settings](e, 200, "GET", "/admin/settings", nil); got.WhatsApp != "6281234567890" || *got.DueDay != 5 || got.Deposit != 500000 {
 		t.Errorf("tidak tersimpan: %+v", got)
 	}
-	e.want(422, "invalid_input", "PUT", "/admin/settings", `{"whatsapp":"123","default_due_day":31,"default_deposit":-1}`)
+	e.want(422, "invalid_input", "PUT", "/admin/settings", `{"whatsapp":"123","default_due_day":32,"default_deposit":-1}`)
 	e.want(204, "", "PUT", "/admin/settings", `{"whatsapp":"","default_due_day":null,"default_deposit":0}`)
 
 	e.cookie = nil
@@ -150,7 +150,7 @@ func TestLeaseLifecycle(t *testing.T) {
 		return data[unitDetailJSON](e, 200, "GET", "/units/kos-melati-kamar-1", nil).Status
 	}
 
-	e.want(422, "invalid_input", "POST", "/admin/leases", toJSON(lease(tenant.ID, room, map[string]any{"due_day": 31, "monthly_rent": 0})))
+	e.want(422, "invalid_input", "POST", "/admin/leases", toJSON(lease(tenant.ID, room, map[string]any{"due_day": 32, "monthly_rent": -1})))
 	e.want(409, "lease_not_possible", "POST", "/admin/leases", toJSON(lease(1, room, nil)))
 	l := data[created](e, 201, "POST", "/admin/leases", lease(tenant.ID, room, nil))
 	if status() != "terisi" {

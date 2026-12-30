@@ -415,35 +415,43 @@ type Invoice struct {
 	DueDate     pgtype.Date        `json:"due_date"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	IsCancelled bool               `json:"is_cancelled"`
+	Description string             `json:"description"`
 }
 
 type InvoiceOverview struct {
-	ID            int64       `json:"id"`
-	LeaseID       int64       `json:"lease_id"`
-	Period        pgtype.Date `json:"period"`
-	Amount        int64       `json:"amount"`
-	DueDate       pgtype.Date `json:"due_date"`
-	Status        string      `json:"status"`
-	OpenPaymentID int64       `json:"open_payment_id"`
-	TenantID      int64       `json:"tenant_id"`
-	TenantName    string      `json:"tenant_name"`
-	TenantPhone   string      `json:"tenant_phone"`
-	UnitName      string      `json:"unit_name"`
-	PropertyName  string      `json:"property_name"`
+	ID               int64        `json:"id"`
+	LeaseID          int64        `json:"lease_id"`
+	Period           pgtype.Date  `json:"period"`
+	Description      string       `json:"description"`
+	Amount           int64        `json:"amount"`
+	Paid             int64        `json:"paid"`
+	Remaining        int64        `json:"remaining"`
+	DueDate          pgtype.Date  `json:"due_date"`
+	Status           string       `json:"status"`
+	TenantID         int64        `json:"tenant_id"`
+	TenantName       string       `json:"tenant_name"`
+	TenantPhone      string       `json:"tenant_phone"`
+	TenantHasAccount bool         `json:"tenant_has_account"`
+	UnitID           int64        `json:"unit_id"`
+	UnitName         string       `json:"unit_name"`
+	PropertyID       int64        `json:"property_id"`
+	PropertyName     string       `json:"property_name"`
+	PropertyType     PropertyType `json:"property_type"`
 }
 
 type Lease struct {
-	ID          int64              `json:"id"`
-	UnitID      int64              `json:"unit_id"`
-	TenantID    int64              `json:"tenant_id"`
-	StartDate   pgtype.Date        `json:"start_date"`
-	EndDate     pgtype.Date        `json:"end_date"`
-	MonthlyRent int64              `json:"monthly_rent"`
-	Deposit     int64              `json:"deposit"`
-	DueDay      int16              `json:"due_day"`
-	IsActive    bool               `json:"is_active"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	ID           int64              `json:"id"`
+	UnitID       int64              `json:"unit_id"`
+	TenantID     int64              `json:"tenant_id"`
+	StartDate    pgtype.Date        `json:"start_date"`
+	EndDate      pgtype.Date        `json:"end_date"`
+	MonthlyRent  int64              `json:"monthly_rent"`
+	Deposit      int64              `json:"deposit"`
+	DueDay       int16              `json:"due_day"`
+	IsActive     bool               `json:"is_active"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	BillingStart pgtype.Date        `json:"billing_start"`
 }
 
 type LoginAttempt struct {
@@ -466,6 +474,8 @@ type Payment struct {
 	ReviewedBy    pgtype.Int8        `json:"reviewed_by"`
 	ReviewedAt    pgtype.Timestamptz `json:"reviewed_at"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	Amount        int64              `json:"amount"`
+	Note          string             `json:"note"`
 }
 
 type Photo struct {
@@ -525,12 +535,14 @@ type Unit struct {
 	UnderMaintenance bool               `json:"under_maintenance"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	Category         string             `json:"category"`
 }
 
 type UnitCatalog struct {
 	ID                  int64              `json:"id"`
 	Slug                string             `json:"slug"`
 	Name                string             `json:"name"`
+	Category            string             `json:"category"`
 	Description         string             `json:"description"`
 	MonthlyPrice        int64              `json:"monthly_price"`
 	SizeM2              pgtype.Int4        `json:"size_m2"`

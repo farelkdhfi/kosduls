@@ -48,6 +48,7 @@ type propertyJSON struct {
 type unitJSON struct {
 	Slug         string         `json:"slug"`
 	Name         string         `json:"name"`
+	Category     string         `json:"category"`
 	MonthlyPrice int64          `json:"monthly_price"`
 	SizeM2       *int32         `json:"size_m2"`
 	Status       string         `json:"status"`
@@ -105,7 +106,7 @@ func (s *Server) listUnits(c *gin.Context) {
 	units := make([]unitJSON, len(rows))
 	for i, r := range rows {
 		units[i] = unitJSON{
-			Slug: r.Slug, Name: r.Name, MonthlyPrice: r.MonthlyPrice, SizeM2: int4Ptr(r.SizeM2), Status: r.Status,
+			Slug: r.Slug, Name: r.Name, Category: r.Category, MonthlyPrice: r.MonthlyPrice, SizeM2: int4Ptr(r.SizeM2), Status: r.Status,
 			CoverURL: s.cardURL(r.CoverPublicID), Facilities: facilitiesOf(r.FacilitySlugs, r.FacilityNames),
 			Property: propertyJSON{
 				Slug: r.PropertySlug, Name: r.PropertyName, Type: r.PropertyType, OccupantPolicy: r.OccupantPolicy,
@@ -145,7 +146,7 @@ func (s *Server) getUnit(c *gin.Context) {
 	}
 	respondData(c, http.StatusOK, unitDetailJSON{
 		unitJSON: unitJSON{
-			Slug: u.Slug, Name: u.Name, MonthlyPrice: u.MonthlyPrice, SizeM2: int4Ptr(u.SizeM2), Status: u.Status,
+			Slug: u.Slug, Name: u.Name, Category: u.Category, MonthlyPrice: u.MonthlyPrice, SizeM2: int4Ptr(u.SizeM2), Status: u.Status,
 			CoverURL: s.cardURL(u.CoverPublicID), Facilities: facilitiesOf(u.FacilitySlugs, u.FacilityNames),
 		},
 		Description: u.Description,

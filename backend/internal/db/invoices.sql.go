@@ -26,50 +26,71 @@ func (q *Queries) CancelInvoicesAfterLease(ctx context.Context, id int64) error 
 	return err
 }
 
+const createInvoice = `-- name: CreateInvoice :one
+INSERT INTO invoices (lease_id, period, description, amount, due_date)
+SELECT l.id, date_trunc('month', $1::date::timestamp)::date, $2::text, $3::bigint, $1::date
+FROM leases l WHERE l.id = $4
+RETURNING id
+`
+
+type CreateInvoiceParams struct {
+	DueDate     pgtype.Date `json:"due_date"`
+	Description string      `json:"description"`
+	Amount      int64       `json:"amount"`
+	LeaseID     int64       `json:"lease_id"`
+}
+
+// Tagihan di luar sewa bulanan. Boleh juga untuk sewa yang sudah berakhir.
+func (q *Queries) CreateInvoice(ctx context.Context, arg CreateInvoiceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createInvoice,
+		arg.DueDate,
+		arg.Description,
+		arg.Amount,
+		arg.LeaseID,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const generateInvoices = `-- name: GenerateInvoices :exec
 INSERT INTO invoices (lease_id, period, amount, due_date)
 SELECT l.id, m.period::date,
     CASE
-        WHEN m.period = date_trunc('month', l.start_date::timestamp)
-             AND l.due_day <> least(extract(day FROM l.start_date), 28)
+        WHEN m.period = date_trunc('month', l.start_date::timestamp) AND l.due_day <> extract(day FROM l.start_date)
         THEN greatest(1000, round(
-            l.monthly_rent
-            * (extract(day FROM m.period + interval '1 month' - interval '1 day') - extract(day FROM l.start_date) + 1)
-            / extract(day FROM m.period + interval '1 month' - interval '1 day')
-            / 1000) * 1000)::bigint
+            l.monthly_rent * (extract(day FROM last.day) - extract(day FROM l.start_date) + 1) / extract(day FROM last.day) / 1000
+        ) * 1000)::bigint
         ELSE l.monthly_rent
     END,
-    greatest(l.start_date, m.period::date + l.due_day - 1)
+    due.day
 FROM leases l
 CROSS JOIN settings s
 CROSS JOIN LATERAL generate_series(
-    date_trunc('month', greatest(l.start_date, (l.created_at AT TIME ZONE 'Asia/Jakarta')::date)::timestamp),
+    greatest(date_trunc('month', l.start_date::timestamp), l.billing_start::timestamp),
     ($1::date + s.invoice_lead_days)::timestamp,
     interval '1 month'
 ) AS m(period)
-WHERE l.is_active
-  AND greatest(l.start_date, m.period::date + l.due_day - 1) <= $1::date + s.invoice_lead_days
-ON CONFLICT (lease_id, period) DO NOTHING
+CROSS JOIN LATERAL (SELECT (m.period + interval '1 month' - interval '1 day')::date AS day) last
+CROSS JOIN LATERAL (SELECT greatest(l.start_date, least(m.period::date + l.due_day - 1, last.day)) AS day) due
+WHERE l.is_active AND l.monthly_rent > 0 AND due.day <= $1::date + s.invoice_lead_days
+ON CONFLICT (lease_id, period) WHERE description = '' DO NOTHING
 `
 
-// Membuat tagihan yang sudah waktunya muncul. Aman dijalankan berkali-kali,
-// karena satu sewa hanya boleh punya satu tagihan per bulan.
+// Membuat tagihan sewa yang sudah waktunya muncul. Aman dijalankan berkali-kali,
+// karena satu sewa hanya boleh punya satu tagihan sewa per bulan.
 //
-// Tagihan pertama jatuh tempo paling awal di tanggal masuk. Sewa lama yang baru
-// dicatat hanya ditagih mulai bulan pencatatannya, supaya tidak tiba-tiba muncul
-// tunggakan bertahun-tahun.
-//
-// Kalau jatuh tempo mengikuti tanggal masuk, setiap tagihan bernilai penuh. Kalau
-// tanggalnya disamakan untuk semua penyewa, bulan pertama dihitung per hari dan
-// dibulatkan ke ribuan. Tanpa ini, penyewa yang masuk tanggal 29 dengan jatuh
-// tempo tanggal 5 membayar dua bulan penuh dalam seminggu.
+// Tagihan pertama jatuh tempo paling awal di tanggal masuk. Kalau jatuh tempo
+// mengikuti tanggal masuk, setiap tagihan bernilai penuh. Kalau tanggalnya
+// berbeda, bulan pertama dihitung per hari dan dibulatkan ke ribuan, supaya
+// penyewa yang masuk di akhir bulan tidak membayar dua bulan penuh sekaligus.
 func (q *Queries) GenerateInvoices(ctx context.Context, today pgtype.Date) error {
 	_, err := q.db.Exec(ctx, generateInvoices, today)
 	return err
 }
 
 const getInvoice = `-- name: GetInvoice :one
-SELECT id, lease_id, period, amount, due_date, status, open_payment_id, tenant_id, tenant_name, tenant_phone, unit_name, property_name FROM invoice_overview WHERE id = $1
+SELECT id, lease_id, period, description, amount, paid, remaining, due_date, status, tenant_id, tenant_name, tenant_phone, tenant_has_account, unit_id, unit_name, property_id, property_name, property_type FROM invoice_overview WHERE id = $1
 `
 
 func (q *Queries) GetInvoice(ctx context.Context, id int64) (InvoiceOverview, error) {
@@ -79,33 +100,98 @@ func (q *Queries) GetInvoice(ctx context.Context, id int64) (InvoiceOverview, er
 		&i.ID,
 		&i.LeaseID,
 		&i.Period,
+		&i.Description,
 		&i.Amount,
+		&i.Paid,
+		&i.Remaining,
 		&i.DueDate,
 		&i.Status,
-		&i.OpenPaymentID,
 		&i.TenantID,
 		&i.TenantName,
 		&i.TenantPhone,
+		&i.TenantHasAccount,
+		&i.UnitID,
 		&i.UnitName,
+		&i.PropertyID,
 		&i.PropertyName,
+		&i.PropertyType,
 	)
 	return i, err
 }
 
+const listInvoicePayments = `-- name: ListInvoicePayments :many
+SELECT id, invoice_id, method, status, amount, note, paid_on, reject_reason, created_at,
+       (proof_public_id IS NOT NULL)::boolean AS has_proof
+FROM payments
+WHERE invoice_id = ANY ($1::bigint[])
+ORDER BY created_at DESC, id DESC
+`
+
+type ListInvoicePaymentsRow struct {
+	ID           int64              `json:"id"`
+	InvoiceID    int64              `json:"invoice_id"`
+	Method       PaymentMethod      `json:"method"`
+	Status       PaymentStatus      `json:"status"`
+	Amount       int64              `json:"amount"`
+	Note         string             `json:"note"`
+	PaidOn       pgtype.Date        `json:"paid_on"`
+	RejectReason pgtype.Text        `json:"reject_reason"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	HasProof     bool               `json:"has_proof"`
+}
+
+func (q *Queries) ListInvoicePayments(ctx context.Context, invoiceIds []int64) ([]ListInvoicePaymentsRow, error) {
+	rows, err := q.db.Query(ctx, listInvoicePayments, invoiceIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInvoicePaymentsRow{}
+	for rows.Next() {
+		var i ListInvoicePaymentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.InvoiceID,
+			&i.Method,
+			&i.Status,
+			&i.Amount,
+			&i.Note,
+			&i.PaidOn,
+			&i.RejectReason,
+			&i.CreatedAt,
+			&i.HasProof,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInvoices = `-- name: ListInvoices :many
-SELECT o.id, o.lease_id, o.period, o.amount, o.due_date, o.status, o.open_payment_id, o.tenant_id, o.tenant_name, o.tenant_phone, o.unit_name, o.property_name, count(*) OVER () AS total
+SELECT o.id, o.lease_id, o.period, o.description, o.amount, o.paid, o.remaining, o.due_date, o.status, o.tenant_id, o.tenant_name, o.tenant_phone, o.tenant_has_account, o.unit_id, o.unit_name, o.property_id, o.property_name, o.property_type, count(*) OVER () AS total
 FROM invoice_overview o
-WHERE ($1::text IS NULL OR o.status = $1)
+WHERE ($1::text IS NULL
+       OR o.status = $1
+       OR ($1 = 'sebagian' AND o.paid > 0 AND o.remaining > 0))
   AND ($2::date IS NULL OR o.period = $2)
+  AND ($3::property_type IS NULL OR o.property_type = $3)
+  AND ($4::text IS NULL
+       OR strpos(lower(concat_ws(' ', o.tenant_name, o.unit_name, o.description)), lower($4)) > 0)
 ORDER BY o.due_date DESC, o.tenant_name, o.id
-LIMIT $3 OFFSET $4
+LIMIT $5 OFFSET $6
 `
 
 type ListInvoicesParams struct {
-	Status     pgtype.Text `json:"status"`
-	Period     pgtype.Date `json:"period"`
-	PageLimit  int32       `json:"page_limit"`
-	PageOffset int32       `json:"page_offset"`
+	Status       pgtype.Text      `json:"status"`
+	Period       pgtype.Date      `json:"period"`
+	PropertyType NullPropertyType `json:"property_type"`
+	Search       pgtype.Text      `json:"search"`
+	PageLimit    int32            `json:"page_limit"`
+	PageOffset   int32            `json:"page_offset"`
 }
 
 type ListInvoicesRow struct {
@@ -113,10 +199,13 @@ type ListInvoicesRow struct {
 	Total           int64           `json:"total"`
 }
 
+// Status "sebagian" juga memuat tagihan telat yang sudah dibayar sebagian.
 func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]ListInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, listInvoices,
 		arg.Status,
 		arg.Period,
+		arg.PropertyType,
+		arg.Search,
 		arg.PageLimit,
 		arg.PageOffset,
 	)
@@ -131,15 +220,21 @@ func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]L
 			&i.InvoiceOverview.ID,
 			&i.InvoiceOverview.LeaseID,
 			&i.InvoiceOverview.Period,
+			&i.InvoiceOverview.Description,
 			&i.InvoiceOverview.Amount,
+			&i.InvoiceOverview.Paid,
+			&i.InvoiceOverview.Remaining,
 			&i.InvoiceOverview.DueDate,
 			&i.InvoiceOverview.Status,
-			&i.InvoiceOverview.OpenPaymentID,
 			&i.InvoiceOverview.TenantID,
 			&i.InvoiceOverview.TenantName,
 			&i.InvoiceOverview.TenantPhone,
+			&i.InvoiceOverview.TenantHasAccount,
+			&i.InvoiceOverview.UnitID,
 			&i.InvoiceOverview.UnitName,
+			&i.InvoiceOverview.PropertyID,
 			&i.InvoiceOverview.PropertyName,
+			&i.InvoiceOverview.PropertyType,
 			&i.Total,
 		); err != nil {
 			return nil, err
@@ -153,7 +248,7 @@ func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]L
 }
 
 const listTenantInvoices = `-- name: ListTenantInvoices :many
-SELECT id, lease_id, period, amount, due_date, status, open_payment_id, tenant_id, tenant_name, tenant_phone, unit_name, property_name FROM invoice_overview WHERE tenant_id = $1 AND status <> 'dibatalkan' ORDER BY due_date DESC, id DESC
+SELECT id, lease_id, period, description, amount, paid, remaining, due_date, status, tenant_id, tenant_name, tenant_phone, tenant_has_account, unit_id, unit_name, property_id, property_name, property_type FROM invoice_overview WHERE tenant_id = $1 AND status <> 'dibatalkan' ORDER BY due_date DESC, id DESC
 `
 
 func (q *Queries) ListTenantInvoices(ctx context.Context, tenantID int64) ([]InvoiceOverview, error) {
@@ -169,15 +264,21 @@ func (q *Queries) ListTenantInvoices(ctx context.Context, tenantID int64) ([]Inv
 			&i.ID,
 			&i.LeaseID,
 			&i.Period,
+			&i.Description,
 			&i.Amount,
+			&i.Paid,
+			&i.Remaining,
 			&i.DueDate,
 			&i.Status,
-			&i.OpenPaymentID,
 			&i.TenantID,
 			&i.TenantName,
 			&i.TenantPhone,
+			&i.TenantHasAccount,
+			&i.UnitID,
 			&i.UnitName,
+			&i.PropertyID,
 			&i.PropertyName,
+			&i.PropertyType,
 		); err != nil {
 			return nil, err
 		}
@@ -210,8 +311,8 @@ func (q *Queries) SetInvoiceCancelled(ctx context.Context, arg SetInvoiceCancell
 
 const updateInvoice = `-- name: UpdateInvoice :execrows
 UPDATE invoices i SET amount = $2, due_date = $3
-WHERE i.id = $1 AND NOT i.is_cancelled
-  AND NOT EXISTS (SELECT 1 FROM payments pay WHERE pay.invoice_id = i.id AND pay.status <> 'ditolak')
+FROM invoice_overview o
+WHERE i.id = $1 AND o.id = i.id AND o.status IN ('belum_bayar', 'telat', 'sebagian') AND o.paid <= $2
 `
 
 type UpdateInvoiceParams struct {
@@ -220,7 +321,7 @@ type UpdateInvoiceParams struct {
 	DueDate pgtype.Date `json:"due_date"`
 }
 
-// Tagihan yang sudah punya bukti atau sudah lunas tidak bisa diubah lagi.
+// Tagihan yang lunas, atau yang buktinya sedang diperiksa, tidak bisa diubah.
 func (q *Queries) UpdateInvoice(ctx context.Context, arg UpdateInvoiceParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateInvoice, arg.ID, arg.Amount, arg.DueDate)
 	if err != nil {

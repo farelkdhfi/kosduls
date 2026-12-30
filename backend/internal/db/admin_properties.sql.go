@@ -52,13 +52,13 @@ func (q *Queries) CreateProperty(ctx context.Context, arg CreatePropertyParams) 
 
 const createUnit = `-- name: CreateUnit :one
 WITH unit AS (
-    INSERT INTO units (property_id, slug, name, description, monthly_price, size_m2, under_maintenance)
-    VALUES ($1, $2, $3, $4,
-            $5, $6, $7)
+    INSERT INTO units (property_id, slug, name, category, description, monthly_price, size_m2, under_maintenance)
+    VALUES ($1, $2, $3, $4, $5,
+            $6, $7, $8)
     RETURNING id
 ), added AS (
     INSERT INTO unit_facilities (unit_id, facility_id)
-    SELECT unit.id, f.id FROM unit, facilities f WHERE f.slug = ANY ($8::text[])
+    SELECT unit.id, f.id FROM unit, facilities f WHERE f.slug = ANY ($9::text[])
 )
 SELECT id FROM unit
 `
@@ -67,6 +67,7 @@ type CreateUnitParams struct {
 	PropertyID       int64       `json:"property_id"`
 	Slug             string      `json:"slug"`
 	Name             string      `json:"name"`
+	Category         string      `json:"category"`
 	Description      string      `json:"description"`
 	MonthlyPrice     int64       `json:"monthly_price"`
 	SizeM2           pgtype.Int4 `json:"size_m2"`
@@ -79,6 +80,7 @@ func (q *Queries) CreateUnit(ctx context.Context, arg CreateUnitParams) (int64, 
 		arg.PropertyID,
 		arg.Slug,
 		arg.Name,
+		arg.Category,
 		arg.Description,
 		arg.MonthlyPrice,
 		arg.SizeM2,
@@ -195,7 +197,7 @@ func (q *Queries) ListAdminProperties(ctx context.Context) ([]ListAdminPropertie
 }
 
 const listPropertyUnits = `-- name: ListPropertyUnits :many
-SELECT id, slug, name, description, monthly_price, size_m2, status, under_maintenance, facility_slugs, facility_names
+SELECT id, slug, name, category, description, monthly_price, size_m2, status, under_maintenance, facility_slugs, facility_names
 FROM unit_catalog
 WHERE property_id = $1
 ORDER BY name, id
@@ -205,6 +207,7 @@ type ListPropertyUnitsRow struct {
 	ID               int64       `json:"id"`
 	Slug             string      `json:"slug"`
 	Name             string      `json:"name"`
+	Category         string      `json:"category"`
 	Description      string      `json:"description"`
 	MonthlyPrice     int64       `json:"monthly_price"`
 	SizeM2           pgtype.Int4 `json:"size_m2"`
@@ -227,6 +230,7 @@ func (q *Queries) ListPropertyUnits(ctx context.Context, propertyID int64) ([]Li
 			&i.ID,
 			&i.Slug,
 			&i.Name,
+			&i.Category,
 			&i.Description,
 			&i.MonthlyPrice,
 			&i.SizeM2,
@@ -234,6 +238,77 @@ func (q *Queries) ListPropertyUnits(ctx context.Context, propertyID int64) ([]Li
 			&i.UnderMaintenance,
 			&i.FacilitySlugs,
 			&i.FacilityNames,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnitsOverview = `-- name: ListUnitsOverview :many
+SELECT
+    c.id, c.name, c.category, c.monthly_price, c.status, c.is_published, c.property_id, c.property_name, c.property_type,
+    l.id AS lease_id, l.monthly_rent, l.due_day, l.start_date, t.id AS tenant_id, t.name AS tenant_name, t.phone AS tenant_phone,
+    coalesce((SELECT sum(o.remaining) FROM invoice_overview o WHERE o.lease_id = l.id AND o.status = 'telat'), 0)::bigint AS arrears
+FROM unit_catalog c
+LEFT JOIN leases l ON l.unit_id = c.id AND l.is_active
+LEFT JOIN users t ON t.id = l.tenant_id
+ORDER BY c.property_type, c.property_name, c.name, c.id
+`
+
+type ListUnitsOverviewRow struct {
+	ID           int64        `json:"id"`
+	Name         string       `json:"name"`
+	Category     string       `json:"category"`
+	MonthlyPrice int64        `json:"monthly_price"`
+	Status       string       `json:"status"`
+	IsPublished  bool         `json:"is_published"`
+	PropertyID   int64        `json:"property_id"`
+	PropertyName string       `json:"property_name"`
+	PropertyType PropertyType `json:"property_type"`
+	LeaseID      pgtype.Int8  `json:"lease_id"`
+	MonthlyRent  pgtype.Int8  `json:"monthly_rent"`
+	DueDay       pgtype.Int2  `json:"due_day"`
+	StartDate    pgtype.Date  `json:"start_date"`
+	TenantID     pgtype.Int8  `json:"tenant_id"`
+	TenantName   pgtype.Text  `json:"tenant_name"`
+	TenantPhone  pgtype.Text  `json:"tenant_phone"`
+	Arrears      int64        `json:"arrears"`
+}
+
+// Semua unit beserta penghuninya. Tunggakan hanya memuat tagihan yang sudah lewat
+// jatuh tempo.
+func (q *Queries) ListUnitsOverview(ctx context.Context) ([]ListUnitsOverviewRow, error) {
+	rows, err := q.db.Query(ctx, listUnitsOverview)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnitsOverviewRow{}
+	for rows.Next() {
+		var i ListUnitsOverviewRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.MonthlyPrice,
+			&i.Status,
+			&i.IsPublished,
+			&i.PropertyID,
+			&i.PropertyName,
+			&i.PropertyType,
+			&i.LeaseID,
+			&i.MonthlyRent,
+			&i.DueDay,
+			&i.StartDate,
+			&i.TenantID,
+			&i.TenantName,
+			&i.TenantPhone,
+			&i.Arrears,
 		); err != nil {
 			return nil, err
 		}
@@ -313,12 +388,12 @@ func (q *Queries) UpdateProperty(ctx context.Context, arg UpdatePropertyParams) 
 const updateUnit = `-- name: UpdateUnit :one
 WITH unit AS (
     UPDATE units
-    SET name = $1, description = $2, monthly_price = $3,
-        size_m2 = $4, under_maintenance = $5, updated_at = now()
-    WHERE units.id = $6
+    SET name = $1, category = $2, description = $3, monthly_price = $4,
+        size_m2 = $5, under_maintenance = $6, updated_at = now()
+    WHERE units.id = $7
     RETURNING units.id
 ), chosen AS (
-    SELECT f.id FROM facilities f WHERE f.slug = ANY ($7::text[])
+    SELECT f.id FROM facilities f WHERE f.slug = ANY ($8::text[])
 ), removed AS (
     DELETE FROM unit_facilities uf USING unit
     WHERE uf.unit_id = unit.id AND uf.facility_id NOT IN (SELECT chosen.id FROM chosen)
@@ -332,6 +407,7 @@ SELECT id FROM unit
 
 type UpdateUnitParams struct {
 	Name             string      `json:"name"`
+	Category         string      `json:"category"`
 	Description      string      `json:"description"`
 	MonthlyPrice     int64       `json:"monthly_price"`
 	SizeM2           pgtype.Int4 `json:"size_m2"`
@@ -343,6 +419,7 @@ type UpdateUnitParams struct {
 func (q *Queries) UpdateUnit(ctx context.Context, arg UpdateUnitParams) (int64, error) {
 	row := q.db.QueryRow(ctx, updateUnit,
 		arg.Name,
+		arg.Category,
 		arg.Description,
 		arg.MonthlyPrice,
 		arg.SizeM2,

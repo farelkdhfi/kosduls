@@ -30,12 +30,12 @@ func (e adminEnv) exec(sql string, args ...any) {
 }
 
 type tenantInvoice struct {
-	ID       int64               `json:"id"`
-	Period   string              `json:"period"`
-	Amount   int64               `json:"amount"`
-	DueDate  string              `json:"due_date"`
-	Status   string              `json:"status"`
-	Payments []tenantPaymentJSON `json:"payments"`
+	ID       int64         `json:"id"`
+	Period   string        `json:"period"`
+	Amount   int64         `json:"amount"`
+	DueDate  string        `json:"due_date"`
+	Status   string        `json:"status"`
+	Payments []paymentJSON `json:"payments"`
 }
 
 // billing menyiapkan satu penyewa dengan satu tagihan yang jatuh tempo hari ini.
@@ -43,7 +43,7 @@ func billing(t *testing.T) (e adminEnv, tenant *client, leaseID int64, invoice i
 	e = newAdmin(t)
 	_, room := e.addUnit("Kos Melati", nil)
 	account := e.addTenant("dimas@contoh.id")
-	leaseID = data[created](e, 201, "POST", "/admin/leases", lease(account.ID, room, map[string]any{"start_date": day(0), "due_day": min(today().Day(), 28)})).ID
+	leaseID = data[created](e, 201, "POST", "/admin/leases", lease(account.ID, room, map[string]any{"start_date": day(0), "due_day": today().Day()})).ID
 	list := data[[]invoiceJSON](e, 200, "GET", "/admin/invoices", nil)
 	if len(list) == 0 {
 		t.Fatal("tagihan pertama tidak dibuat")
@@ -51,9 +51,13 @@ func billing(t *testing.T) (e adminEnv, tenant *client, leaseID int64, invoice i
 	return e, e.signIn("dimas@contoh.id", account.Password), leaseID, list[len(list)-1]
 }
 
+func cash(paidOn string, amount int64) map[string]any {
+	return map[string]any{"method": "tunai", "amount": amount, "paid_on": paidOn, "note": ""}
+}
+
 func (c *client) sendProof(invoiceID int64) (int, string) {
 	c.t.Helper()
-	status, code, _ := c.uploadForm(fmt.Sprintf("/tenant/invoices/%d/payments", invoiceID), "proof", png, map[string]string{"paid_on": day(0)})
+	status, code, _ := c.uploadForm(fmt.Sprintf("/tenant/invoices/%d/payments", invoiceID), "proof", png, map[string]string{"paid_on": day(0), "amount": "750000"})
 	return status, code
 }
 
@@ -66,7 +70,7 @@ func TestInvoiceGeneration(t *testing.T) {
 		e.exec("DELETE FROM invoices")
 		e.exec("DELETE FROM leases")
 		e.exec("UPDATE settings SET invoice_lead_days = $1", lead)
-		e.exec("INSERT INTO leases (unit_id, tenant_id, start_date, monthly_rent, due_day, created_at) VALUES ($1, $2, $3::text::date, 750000, $4, ($5::text || ' 12:00+07')::timestamptz)", room, tenant.ID, start, dueDay, recorded)
+		e.exec("INSERT INTO leases (unit_id, tenant_id, start_date, monthly_rent, due_day, billing_start) VALUES ($1, $2, $3::text::date, 750000, $4, date_trunc('month', $5::text::date))", room, tenant.ID, start, dueDay, recorded)
 		now, _ := time.Parse(time.DateOnly, today)
 		for range 2 { // Dijalankan dua kali untuk memastikan tidak dobel.
 			if err := db.New(e.pool).GenerateInvoices(t.Context(), pgtype.Date{Time: now, Valid: true}); err != nil {
@@ -102,7 +106,9 @@ func TestInvoiceGeneration(t *testing.T) {
 		{"tidak ada yang membuka selama tiga bulan", "2027-01-05", "2027-01-05", 5, 7, "2027-04-01", "2027-01 05-01, 2027-02 05-02, 2027-03 05-03, 2027-04 05-04"},
 		{"penyewa baru masuk bulan depan", "2027-02-20", "2027-01-15", 20, 7, "2027-01-15", ""},
 		{"masuk akhir bulan tidak membayar dua bulan penuh", "2026-12-29", "2026-12-29", 5, 7, "2026-12-29", "2026-12 29-12 73000, 2027-01 05-01"},
-		{"masuk tanggal 31 mengikuti tanggal masuk", "2027-01-31", "2027-01-31", 28, 7, "2027-02-21", "2027-01 31-01, 2027-02 28-02"},
+		{"tanggal 31 memakai hari terakhir di bulan yang lebih pendek", "2027-01-31", "2027-01-31", 31, 7, "2027-04-23", "2027-01 31-01, 2027-02 28-02, 2027-03 31-03, 2027-04 30-04"},
+		{"tahun kabisat", "2028-01-30", "2028-02-01", 30, 0, "2028-02-29", "2028-02 29-02"},
+		{"dibayar di muka, ditagih mulai bulan depan", "2027-01-10", "2027-02-01", 10, 7, "2027-02-03", "2027-02 10-02"},
 		{"masuk tanggal 1 tetap penuh", "2027-01-01", "2027-01-01", 5, 7, "2027-01-01", "2027-01 05-01"},
 		{"Februari", "2027-01-28", "2027-01-28", 28, 7, "2027-02-28", "2027-01 28-01, 2027-02 28-02"},
 	} {
@@ -211,15 +217,15 @@ func TestCashAndInvoiceChanges(t *testing.T) {
 	if list := data[[]tenantInvoice](adminEnv{client: tenant}, 200, "GET", "/tenant/invoices", nil); len(list) > 0 && list[len(list)-1].ID == invoice.ID {
 		t.Error("tagihan yang dibatalkan masih terlihat penyewa")
 	}
-	e.want(409, "invoice_cancelled", "POST", path+"/cash-payments", toJSON(map[string]string{"paid_on": day(0)}))
+	e.want(409, "invoice_cancelled", "POST", path+"/payments", toJSON(cash(day(0), 400000)))
 	if got, code := tenant.sendProof(invoice.ID); got != 409 || code != "invoice_cancelled" {
 		t.Errorf("bukti untuk tagihan batal: %d %s", got, code)
 	}
 	e.want(204, "", "POST", path+"/restore", "{}")
 
-	e.want(422, "invalid_input", "POST", path+"/cash-payments", toJSON(map[string]string{"paid_on": day(1)}))
-	paid := data[created](e, 201, "POST", path+"/cash-payments", map[string]string{"paid_on": day(0)})
-	e.want(409, "invoice_paid", "POST", path+"/cash-payments", toJSON(map[string]string{"paid_on": day(0)}))
+	e.want(422, "invalid_input", "POST", path+"/payments", toJSON(cash(day(1), 400000)))
+	paid := data[created](e, 201, "POST", path+"/payments", cash(day(0), 400000))
+	e.want(409, "invoice_paid", "POST", path+"/payments", toJSON(cash(day(0), 400000)))
 	e.want(409, "invoice_paid", "POST", path+"/cancel", "{}")
 	tenant.want(404, "proof_not_found", "GET", fmt.Sprintf("/payments/%d/proof", paid.ID), "")
 	tenant.want(200, "", "GET", fmt.Sprintf("/payments/%d/receipt", paid.ID), "")
@@ -227,20 +233,14 @@ func TestCashAndInvoiceChanges(t *testing.T) {
 	e.want(422, "invalid_input", "GET", "/admin/invoices?status=x&period=januari", "")
 }
 
-func TestOnlyOnePaymentWinsAtTheSameTime(t *testing.T) {
-	e, tenant, _, invoice := billing(t)
+func TestPaymentsNeverExceedTheInvoice(t *testing.T) {
+	e, _, _, invoice := billing(t)
 	var wg sync.WaitGroup
-	results := make(chan int, 6)
-	for i := range cap(results) {
+	results := make(chan int, 8)
+	for range cap(results) {
 		wg.Go(func() {
-			if i%2 == 0 {
-				c := &client{t: t, handler: e.handler, cookie: e.cookie, headers: map[string]string{}}
-				status, _, _ := c.do("POST", fmt.Sprintf("/admin/invoices/%d/cash-payments", invoice.ID), toJSON(map[string]string{"paid_on": day(0)}))
-				results <- status
-				return
-			}
-			c := &client{t: t, handler: e.handler, cookie: tenant.cookie, headers: map[string]string{}}
-			status, _ := c.sendProof(invoice.ID)
+			c := &client{t: t, handler: e.handler, cookie: e.cookie, headers: map[string]string{}}
+			status, _, _ := c.do("POST", fmt.Sprintf("/admin/invoices/%d/payments", invoice.ID), toJSON(cash(day(0), 300000)))
 			results <- status
 		})
 	}
@@ -250,13 +250,127 @@ func TestOnlyOnePaymentWinsAtTheSameTime(t *testing.T) {
 	for status := range results {
 		if status == http.StatusCreated {
 			won++
-		} else if status != http.StatusConflict {
+		} else if status != http.StatusUnprocessableEntity {
 			t.Errorf("status %d", status)
 		}
 	}
-	if won != 1 {
-		t.Errorf("%d pembayaran tercatat, seharusnya 1", won)
+	if won != 2 {
+		t.Errorf("%d pembayaran Rp300.000 diterima untuk tagihan Rp750.000, seharusnya 2", won)
 	}
+}
+
+func TestPartialPayments(t *testing.T) {
+	e, tenant, leaseID, invoice := billing(t)
+	path := fmt.Sprintf("/admin/invoices/%d", invoice.ID)
+	mine := func() invoiceJSON {
+		t.Helper()
+		for _, v := range data[[]invoiceJSON](adminEnv{client: tenant}, 200, "GET", "/tenant/invoices", nil) {
+			if v.ID == invoice.ID {
+				return v
+			}
+		}
+		t.Fatal("tagihan hilang")
+		return invoiceJSON{}
+	}
+	first := data[created](e, 201, "POST", path+"/payments", map[string]any{"method": "transfer", "amount": 300000, "paid_on": day(0), "note": "Lewat WhatsApp"})
+	if got := mine(); got.Status != "sebagian" || got.Paid != 300000 || got.Remaining != 450000 || got.Payments[0].Note != "Lewat WhatsApp" || got.Payments[0].HasProof {
+		t.Fatalf("setelah bayar sebagian: %+v", got)
+	}
+	e.want(422, "invalid_input", "POST", path+"/payments", toJSON(cash(day(0), 450001)))
+	e.want(409, "invoice_partly_paid", "POST", path+"/cancel", "{}")
+	if rec := e.want(422, "invalid_input", "PUT", path, toJSON(map[string]any{"amount": 200000, "due_date": day(0)})); !strings.Contains(rec.Body.String(), "Rp300.000") {
+		t.Errorf("pesan jumlah tagihan: %s", rec.Body)
+	}
+
+	// Penyewa mengirim sisa yang salah, lalu pemilik mengoreksi jumlahnya.
+	send := func(amount string) (int, *invoiceJSON) {
+		status, _, _ := tenant.uploadForm(fmt.Sprintf("/tenant/invoices/%d/payments", invoice.ID), "proof", png, map[string]string{"paid_on": day(0), "amount": amount})
+		got := mine()
+		return status, &got
+	}
+	for _, bad := range []string{"450001", "0", "", "abc"} {
+		if status, _ := send(bad); status != 422 {
+			t.Errorf("jumlah %q: %d", bad, status)
+		}
+	}
+	status, got := send("400000")
+	if status != 201 || got.Status != "menunggu" || got.Remaining != 450000 {
+		t.Fatalf("kirim cicilan: %d %+v", status, got)
+	}
+	accept := fmt.Sprintf("/admin/payments/%d/accept", got.Payments[0].ID)
+	e.want(409, "payment_pending", "POST", path+"/payments", toJSON(cash(day(0), 1)))
+	e.want(422, "invalid_input", "POST", accept, `{"amount":450001}`)
+	e.want(204, "", "POST", accept, `{"amount":150000,"note":"Yang masuk hanya 150 ribu"}`)
+	if got := mine(); got.Status != "sebagian" || got.Remaining != 300000 {
+		t.Errorf("setelah dikoreksi: %+v", got)
+	}
+
+	// Tagihan telat yang dibayar sebagian tetap telat, tapi ikut saringan "sebagian".
+	e.want(204, "", "PUT", path, toJSON(map[string]any{"amount": 750000, "due_date": day(-2)}))
+	for _, status := range []string{"telat", "sebagian"} {
+		if list := data[[]invoiceJSON](e, 200, "GET", "/admin/invoices?status="+status, nil); len(list) != 1 || list[0].Status != "telat" {
+			t.Errorf("saringan %s: %+v", status, list)
+		}
+	}
+	if got := data[summaryJSON](e, 200, "GET", "/admin/summary", nil); got.OverdueAmount != 300000 {
+		t.Errorf("tunggakan harus dihitung dari sisanya: %d", got.OverdueAmount)
+	}
+
+	last := data[created](e, 201, "POST", path+"/payments", cash(day(0), 300000))
+	if got := mine(); got.Status != "lunas" || got.Remaining != 0 || len(got.Payments) != 3 {
+		t.Errorf("setelah lunas: %+v", got)
+	}
+	left := func(id int64) int64 {
+		t.Helper()
+		p, err := db.New(e.pool).GetPayment(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.RemainingAfter
+	}
+	if left(first.ID) != 450000 || left(last.ID) != 0 {
+		t.Errorf("sisa di kwitansi: %d dan %d", left(first.ID), left(last.ID))
+	}
+	tenant.want(200, "", "GET", fmt.Sprintf("/payments/%d/receipt", first.ID), "")
+
+	// Sewa berakhir: tagihan yang sudah dibayar tidak ikut dibatalkan.
+	e.want(204, "", "POST", fmt.Sprintf("/admin/leases/%d/end", leaseID), toJSON(map[string]string{"end_date": day(0)}))
+	if got := mine(); got.Status != "lunas" {
+		t.Errorf("setelah pindah: %+v", got)
+	}
+}
+
+func TestManualInvoices(t *testing.T) {
+	e, tenant, leaseID, _ := billing(t)
+	bill := func(change map[string]any) string {
+		in := map[string]any{"lease_id": leaseID, "description": "Tunggakan lama", "amount": 450000, "due_date": day(-60)}
+		for k, v := range change {
+			in[k] = v
+		}
+		return toJSON(in)
+	}
+	for name, change := range map[string]map[string]any{
+		"tanpa keterangan": {"description": " "}, "nol": {"amount": 0}, "terlalu lama": {"due_date": day(-4000)}, "tanpa sewa": {"lease_id": 0},
+	} {
+		if status, code, _ := e.do("POST", "/admin/invoices", bill(change)); status != 422 {
+			t.Errorf("%s: %d %s", name, status, code)
+		}
+	}
+	e.want(404, "lease_not_found", "POST", "/admin/invoices", bill(map[string]any{"lease_id": 999}))
+	// Beberapa tagihan tambahan boleh ada di bulan yang sama.
+	e.want(201, "", "POST", "/admin/invoices", bill(nil))
+	e.want(201, "", "POST", "/admin/invoices", bill(map[string]any{"description": "Listrik", "due_date": day(0)}))
+	list := data[[]invoiceJSON](e, 200, "GET", "/admin/invoices?q=TUNGGAKAN", nil)
+	if len(list) != 1 || list[0].Status != "telat" || list[0].Description != "Tunggakan lama" || list[0].Period != day(-60)[:7] {
+		t.Errorf("pencarian: %+v", list)
+	}
+	if got := data[[]invoiceJSON](adminEnv{client: tenant}, 200, "GET", "/tenant/invoices", nil); len(got) < 3 {
+		t.Errorf("penyewa tidak melihat tagihan tambahan: %+v", got)
+	}
+	if got := data[[]invoiceJSON](e, 200, "GET", "/admin/invoices?type=kontrakan", nil); len(got) != 0 {
+		t.Errorf("saringan jenis properti: %+v", got)
+	}
+	e.want(422, "invalid_input", "GET", "/admin/invoices?type=hotel", "")
 }
 
 func TestEndingLeaseCancelsLaterInvoices(t *testing.T) {

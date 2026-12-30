@@ -11,9 +11,6 @@ import (
 	"kosduls/backend/internal/db"
 )
 
-// Tanggal 29 sampai 31 tidak ada di semua bulan, jadi jatuh tempo dibatasi 28.
-const maxDueDay = 28
-
 var accountNumber = regexp.MustCompile(`^\d{5,20}$`)
 
 // getSite berisi pengaturan yang boleh dilihat pengunjung. Pengaturan lain
@@ -94,7 +91,7 @@ func (s *Server) updateSettings(c *gin.Context) {
 }
 
 func (f checker) dueDay(field string, day int16) {
-	f.require(day >= 1 && day <= maxDueDay, field, "Pilih tanggal 1 sampai 28.")
+	f.require(day >= 1 && day <= 31, field, "Pilih tanggal 1 sampai 31.")
 }
 
 func (f checker) deposit(field string, amount int64) {

@@ -14,6 +14,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"kosduls/backend/internal/db"
 )
 
 // checker mengumpulkan kesalahan isian, supaya semuanya dilaporkan sekaligus.
@@ -113,6 +115,17 @@ func parsePhone(raw string) (string, bool) {
 		digits = "62" + digits
 	}
 	return digits, indonesianPhone.MatchString(digits)
+}
+
+// optionalType membaca jenis properti yang boleh kosong, untuk saringan daftar.
+func (f checker) optionalType(raw string) db.NullPropertyType {
+	t := db.PropertyType(raw)
+	f.require(raw == "" || t == db.PropertyTypeKos || t == db.PropertyTypeKontrakan, "type", "Pilih kos atau kontrakan.")
+	return db.NullPropertyType{PropertyType: t, Valid: raw != ""}
+}
+
+func (f checker) amount(field string, value int64) {
+	f.require(value >= 1 && value <= maxPrice, field, "Isi jumlah antara Rp1 dan Rp1 miliar.")
 }
 
 func (f checker) phone(field, value string) string {

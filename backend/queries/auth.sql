@@ -19,10 +19,11 @@ WHERE id = sqlc.arg('user_id');
 INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3);
 
 -- name: GetSessionUser :one
--- Akun yang dinonaktifkan langsung kehilangan akses, walau sesinya masih ada.
+-- Akun yang dinonaktifkan atau dihapus emailnya langsung kehilangan akses, walau
+-- sesinya masih ada.
 SELECT u.* FROM sessions s
 JOIN users u ON u.id = s.user_id
-WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active;
+WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active AND u.email <> '';
 
 -- name: DeleteSession :exec
 DELETE FROM sessions WHERE token_hash = $1;
