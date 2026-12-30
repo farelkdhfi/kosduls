@@ -55,6 +55,7 @@ export const routes: RouteObject[] = [
           { path: 'penyewa', lazy: admin('TenantsPage') },
           { path: 'penyewa/baru', lazy: admin('NewTenantPage') },
           { path: 'penyewa/:tenantId', lazy: admin('TenantPage') },
+          { path: 'tampilan', lazy: admin('AppearancePage') },
           { path: 'pengaturan', lazy: admin('SettingsPage') },
           { path: 'tagihan', lazy: admin('InvoicesPage') },
           { path: 'pembayaran', lazy: admin('PaymentsPage') },

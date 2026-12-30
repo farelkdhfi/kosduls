@@ -1,4 +1,5 @@
 export { ActivityPage } from './ActivityPage'
+export { AppearancePage } from './AppearancePage'
 export { ComplaintsPage } from './ComplaintsPage'
 export { ExpensesPage } from './ExpensesPage'
 export { InquiriesPage } from './InquiriesPage'

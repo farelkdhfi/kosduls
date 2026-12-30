@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Activity, CalendarCheck, ChartColumn, House, LayoutDashboard, ReceiptText, Table2, Users, Wallet, Wrench, Building2, FileCheck, Settings } from 'lucide-react'
+import { Activity, CalendarCheck, ChartColumn, House, Image, LayoutDashboard, ReceiptText, Table2, Users, Wallet, Wrench, Building2, FileCheck, Settings } from 'lucide-react'
 
 export type NavItem = { to: string; label: string; icon: LucideIcon }
 
@@ -21,6 +21,7 @@ export const adminNav: NavItem[] = [
   { to: '/admin/pengeluaran', label: 'Pengeluaran', icon: Wallet },
   { to: '/admin/laporan', label: 'Laporan', icon: ChartColumn },
   { to: '/admin/aktivitas', label: 'Aktivitas', icon: Activity },
+  { to: '/admin/tampilan', label: 'Tampilan beranda', icon: Image },
   { to: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },
 ]
 
