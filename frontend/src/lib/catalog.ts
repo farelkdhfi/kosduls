@@ -59,9 +59,12 @@ export const useUnit = (slug: string) =>
     queryFn: ({ signal }) => api<UnitDetail>(`/units/${encodeURIComponent(slug)}`, { signal }),
   })
 
+/** Tempat gambar di beranda yang bisa diganti pemilik. */
+export type SiteSlot = 'utama' | 'kos' | 'kontrakan'
+export type Site = { whatsapp: string; images?: Partial<Record<SiteSlot, string | null>> }
+
 /** Pengaturan pemilik yang boleh dilihat pengunjung. */
-export const useSite = () =>
-  useQuery({ queryKey: ['site'], queryFn: ({ signal }) => api<{ whatsapp: string }>('/site', { signal }) })
+export const useSite = () => useQuery({ queryKey: ['site'], queryFn: ({ signal }) => api<Site>('/site', { signal }) })
 
 export const useFacilities = () =>
   useQuery({
