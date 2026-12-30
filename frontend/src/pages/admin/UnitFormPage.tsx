@@ -4,7 +4,7 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { CheckField, FormError, MoneyField, SubmitButton, TextArea, TextField } from '../../components/form'
 import { PageTitle } from '../../components/PageTitle'
 import { PhotoManager } from '../../components/PhotoManager'
-import { unitWord, useProperty, useRemove, useSaveUnit, type AdminProperty, type AdminUnit } from '../../lib/admin'
+import { unitWord, useProperty, useRemove, useSaveUnit, useUnitsOverview, type AdminProperty, type AdminUnit } from '../../lib/admin'
 import { fieldErrors } from '../../lib/api'
 import { useFacilities } from '../../lib/catalog'
 import { readNumber } from '../../lib/numbers'
@@ -30,6 +30,8 @@ function UnitForm({ property, unit }: { property: AdminProperty; unit?: AdminUni
   const navigate = useNavigate()
   const location = useLocation()
   const facilities = useFacilities()
+  const units = useUnitsOverview()
+  const categories = [...new Set(units.data?.map((u) => u.category).filter(Boolean))].sort()
   const save = useSaveUnit(String(property.id), unit && String(unit.id))
   const remove = useRemove()
   const word = unitWord(property.type)
@@ -61,6 +63,7 @@ function UnitForm({ property, unit }: { property: AdminProperty; unit?: AdminUni
             save.mutate(
               {
                 name: String(form.get('name')),
+                category: String(form.get('category')).trim(),
                 description: String(form.get('description')),
                 monthly_price: readNumber(form.get('monthly_price')) ?? 0,
                 size_m2: readNumber(form.get('size_m2')),
@@ -79,9 +82,24 @@ function UnitForm({ property, unit }: { property: AdminProperty; unit?: AdminUni
                 defaultValue={unit?.name}
                 maxLength={60}
                 autoComplete="off"
-                hint={property.type === 'kos' ? 'Misalnya Kamar 3 atau Kamar B2.' : 'Misalnya Rumah 1.'}
+                hint={property.type === 'kos' ? 'Misalnya Kamar 3 atau C05.' : 'Misalnya Rumah 1 atau K01.'}
                 error={errors.name}
               />
+              <TextField
+                label="Jenis unit (boleh kosong)"
+                name="category"
+                list="jenis-unit"
+                defaultValue={unit?.category}
+                maxLength={40}
+                autoComplete="off"
+                hint="Tulis bebas untuk mengelompokkan unit, misalnya Bangunan luar atau Dua kamar tidur."
+                error={errors.category}
+              />
+              <datalist id="jenis-unit">
+                {categories.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
               <div className="grid gap-7 sm:grid-cols-2">
                 <MoneyField label="Harga per bulan (Rp)" name="monthly_price" defaultValue={unit?.monthly_price} error={errors.monthly_price} />
                 <TextField label="Luas (m²)" name="size_m2" inputMode="numeric" defaultValue={unit?.size_m2 ?? ''} maxLength={5} hint="Boleh dikosongkan." error={errors.size_m2} />

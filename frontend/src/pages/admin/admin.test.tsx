@@ -19,7 +19,7 @@ vi.mock('../../components/LocationPicker', () => ({
 }))
 
 const room = (id: number, name: string, change: Partial<AdminUnit> = {}): AdminUnit => ({
-  id, slug: name, name, description: '', monthly_price: 750000, size_m2: 9, status: 'tersedia', under_maintenance: false,
+  id, slug: name, name, category: '', description: '', monthly_price: 750000, size_m2: 9, status: 'tersedia', under_maintenance: false,
   facilities: [{ slug: 'ac', name: 'AC' }], photos: [], ...change,
 })
 let property: AdminProperty

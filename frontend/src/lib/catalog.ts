@@ -9,6 +9,7 @@ export type Facility = { slug: string; name: string }
 export type Unit = {
   slug: string
   name: string
+  category: string
   monthly_price: number
   size_m2: number | null
   status: UnitStatus
@@ -31,6 +32,7 @@ export type UnitDetail = Omit<Unit, 'property'> & {
   property: Unit['property'] & { description: string; address: string; rules: string[] }
 }
 
+export const typeLabel: Record<PropertyType, string> = { kos: 'Kos', kontrakan: 'Kontrakan' }
 export const policyLabel: Record<OccupantPolicy, string> = { putra: 'Khusus putra', putri: 'Khusus putri', campur: 'Putra dan putri' }
 export const statusLabel: Record<UnitStatus, string> = { tersedia: 'Kosong', terisi: 'Terisi', perbaikan: 'Sedang diperbaiki' }
 

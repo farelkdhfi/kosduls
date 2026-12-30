@@ -9,7 +9,7 @@ import { createQueryClient } from '../lib/queryClient'
 import { routes } from '../routes'
 
 const unit = (slug: string, change: Partial<Unit> = {}): Unit => ({
-  slug, name: slug, monthly_price: 750000, size_m2: 9, status: 'tersedia', cover_url: null, facilities: [{ slug: 'ac', name: 'AC' }],
+  slug, name: slug, category: '', monthly_price: 750000, size_m2: 9, status: 'tersedia', cover_url: null, facilities: [{ slug: 'ac', name: 'AC' }],
   property: { slug: 'melati', name: 'Kos Melati', type: 'kos', occupant_policy: 'putri', city: 'Tasikmalaya', latitude: -7.3, longitude: 108.2 },
   ...change,
 })

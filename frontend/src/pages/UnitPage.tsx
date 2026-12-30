@@ -68,6 +68,7 @@ function Detail({ unit }: { unit: UnitDetail }) {
         <div>
           <PageTitle title={`${unit.name}, ${property.name}`} />
           <p className="mt-3 text-muted">
+            {unit.category && `${unit.category}. `}
             {policyLabel[property.occupant_policy]} di {property.city}
             {unit.size_m2 !== null && `, luas ${unit.size_m2} m²`}
           </p>
