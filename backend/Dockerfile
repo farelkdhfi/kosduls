@@ -1,5 +1,5 @@
-# Tahap pertama membuat program, tahap kedua hanya berisi hasilnya. Image akhirnya
-# kecil dan tidak punya shell, jadi lebih sedikit yang bisa disalahgunakan.
+# Image akhir hanya berisi program tanpa shell, supaya kecil dan permukaan
+# serangannya sempit.
 FROM golang:1.27.5-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
