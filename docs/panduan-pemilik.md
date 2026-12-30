@@ -43,6 +43,14 @@ Buka **Ringkasan** untuk melihat yang perlu ditangani, dan **Data unit** untuk m
 3. Pilih kos dan kontrakan, kos saja, atau kontrakan saja. Kalau keduanya, angkanya bisa **Dipisah per kolom** atau **Digabung**.
 4. Tekan **Unduh Excel**, atau **Cetak atau simpan PDF**.
 
+## Mengganti gambar
+
+**Foto kamar, rumah, atau bangunan.** Buka **Properti**, pilih tempatnya, lalu tekan **Ganti** di bawah foto. Geser gambarnya sampai pas, lalu tekan **Pakai gambar ini**. Foto berlabel "Foto contoh" bukan foto asli, jadi ganti secepatnya.
+
+**Gambar di halaman depan.** Buka **Tampilan beranda**, lalu tekan **Ganti gambar**. Tombol **Pakai bawaan** mengembalikan ilustrasinya.
+
+Bentuk bingkainya sudah ditentukan supaya tampilan website tetap rapi. Foto dari HP dengan ukuran asli memberi hasil paling tajam.
+
 ## Cara kerja tagihan
 
 - Tagihan sewa dibuat otomatis setiap bulan, beberapa hari sebelum jatuh tempo. Jumlah harinya diatur di **Pengaturan**.

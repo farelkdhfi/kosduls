@@ -102,6 +102,7 @@ Semua endpoint `/admin` hanya untuk akun `owner`.
 | `PUT /admin/units/{id}` | Mengganti semua isian |
 | `DELETE /admin/units/{id}` | 204. 409 `unit_in_use` kalau punya riwayat sewa atau permintaan |
 | `POST /admin/properties/{id}/photos`, `POST /admin/units/{id}/photos` | `multipart/form-data`, kolom `photo`. JPG, PNG, atau WebP, paling besar 10 MB. Paling banyak 10 foto. 201, `{"id", "url"}` |
+| `PUT /admin/photos/{id}` | Mengganti gambarnya dengan aturan file yang sama. Urutannya tetap. `{"id", "url"}` |
 | `POST /admin/photos/{id}/cover` | 204. Menjadikan foto sampul |
 | `DELETE /admin/photos/{id}` | 204 |
 
@@ -132,7 +133,7 @@ Publik:
 
 | Endpoint | Keterangan |
 |---|---|
-| `GET /site` | `{"whatsapp"}`. Kosong kalau pemilik belum mengisinya |
+| `GET /site` | `{"whatsapp", "images": {"utama", "kos", "kontrakan"}}`. `whatsapp` kosong kalau belum diisi. Alamat gambar `null` kalau masih memakai ilustrasi bawaan |
 | `POST /inquiries` | `{"unit_slug", "type", "name", "phone", "preferred_date", "message"}`. 409 `unit_unavailable` atau `already_requested`. 429 setelah 5 kiriman per jam dari satu jaringan |
 
 Pemilik:
@@ -140,6 +141,8 @@ Pemilik:
 | Endpoint | Keterangan |
 |---|---|
 | `GET, PUT /admin/settings` | `{"whatsapp", "default_due_day", "default_deposit", "invoice_lead_days", "bank_name", "bank_account_number", "bank_account_name"}`. `default_due_day` `null` berarti ikut tanggal masuk. Tagihan muncul `invoice_lead_days` (0 sampai 28) hari sebelum jatuh tempo. Ketiga isian bank harus diisi semua atau dikosongkan semua |
+| `PUT /admin/site-images/{slot}` | `multipart/form-data`, kolom `photo`. `slot`: `utama` (rasio 4:5), `kos`, atau `kontrakan` (8:5). 204 |
+| `DELETE /admin/site-images/{slot}` | 204. Kembali ke ilustrasi bawaan |
 | `GET /admin/inquiries` | Filter `status`, `page`. 20 per halaman |
 | `PATCH /admin/inquiries/{id}` | `{"status", "owner_note"}` |
 | `GET /admin/available-units` | Hunian yang bisa disewakan sekarang |
