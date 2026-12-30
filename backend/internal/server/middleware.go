@@ -24,6 +24,11 @@ func requestLog(log *slog.Logger) gin.HandlerFunc {
 
 		c.Next()
 
+		// Hosting memeriksa /health beberapa kali semenit. Kalau dicatat semua, log
+		// yang penting sulit dicari.
+		if c.FullPath() == "/api/v1/health" && c.Writer.Status() == http.StatusOK {
+			return
+		}
 		level := slog.LevelInfo
 		if c.Writer.Status() >= http.StatusInternalServerError {
 			level = slog.LevelError

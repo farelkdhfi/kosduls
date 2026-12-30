@@ -1,4 +1,6 @@
 .DS_Store
+# Cadangan database berisi data penyewa.
+*.dump
 Thumbs.db
 .idea/
 .vscode/
