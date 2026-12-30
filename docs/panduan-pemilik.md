@@ -1,40 +1,42 @@
 # Panduan pemilik
 
+Semua menu ada di sebelah kiri layar laptop, atau di bawah layar HP. Angka merah di sebelah menu berarti ada yang menunggu. Setiap kali data tersimpan, pesan hitam muncul di atas layar.
+
 ## Pertama kali
 
 1. Buka website, tekan **Masuk**, lalu isi email dan password dari pengelola website.
-2. Tekan nama kamu di menu untuk membuka **Akun**, lalu ganti passwordnya. Minimal 10 karakter.
-3. Buka **Pengaturan**. Isi nomor WhatsApp, nomor rekening, aturan jatuh tempo, dan deposit.
-4. Buka **Properti**, tekan **Tambah properti**, lalu tambahkan kamar atau rumahnya beserta foto. Isi **Jenis unit** kalau mau mengelompokkannya, misalnya "Bangunan luar". Properti terlihat pengunjung setelah **Tampilkan di website** dicentang.
+2. Buka **Pengaturan > Akun**, lalu ganti passwordnya. Minimal 10 karakter.
+3. Buka **Beranda** dan ikuti **Lengkapi dulu supaya siap dipakai** dari atas ke bawah. Daftarnya hilang sendiri setelah semuanya terisi.
 
-## Memasukkan penyewa yang sudah ada
+Saat menambah beberapa kamar, tekan **Simpan, tambah lagi**. Harga dan fasilitasnya ikut terbawa, jadi tinggal ganti namanya. Isi **Jenis unit** kalau mau mengelompokkannya, misalnya "Bangunan luar".
 
-1. Buka **Data unit**, lalu tekan **Isi penyewa** di unitnya.
-2. Isi namanya. Email dan nomor WhatsApp boleh kosong. Dengan email, penyewa mendapat akun. Tanpa email, penyewa cukup dicatat.
-3. Isi tanggal masuk dan jatuh temponya. Di **Mulai ditagih bulan**, pilih bulan pertama yang belum dibayar.
-4. Untuk penghuni yang tidak membayar, centang **Gratis, tidak ditagih**. Bisa diubah kapan saja.
+## Memasukkan penyewa
+
+1. Buka **Kamar dan rumah**, lalu tekan **Isi penyewa** di tempat yang kosong.
+2. Isi namanya. Nomor WhatsApp boleh kosong, tapi dibutuhkan untuk mengirim pengingat.
+3. Centang **Buatkan akun** kalau penyewa mau melihat tagihan dan mengirim bukti transfer sendiri. Password awalnya hanya tampil sekali, jadi kirim saat itu juga.
+4. Isi tanggal masuk dan jatuh temponya. Kalau bulan ini sudah lunas, pilih bulan depan di **Mulai ditagih bulan**. Kotak **Tagihan pertama** menunjukkan hasilnya sebelum disimpan.
+5. Untuk penghuni yang tidak membayar, centang **Gratis, tidak ditagih**. Bisa diubah kapan saja.
 
 Tunggakan lama juga bisa dicatat lewat **Tagihan**, tombol **Tambah tagihan**.
 
 ## Sehari-hari
 
-Buka **Ringkasan** untuk melihat yang perlu ditangani, dan **Data unit** untuk melihat semua unit, penyewa, jatuh tempo, dan tunggakannya.
+Mulai dari **Beranda**. Di sana ada yang perlu diurus dan siapa yang belum membayar.
 
-**Permintaan survei atau booking.** Buka **Permintaan**, hubungi orangnya, lalu ubah statusnya. Kalau jadi menyewa, pilih **Diterima**, lalu tekan **Jadikan penyewa**.
+**Ada yang membayar.** Tekan **Catat pembayaran** di beranda, pilih orangnya, lalu isi jumlah dan cara bayarnya. Kalau baru sebagian, isi jumlah yang diterima. Sisanya dihitung otomatis. Setelah tersimpan, kwitansinya bisa langsung diunduh.
 
-**Password awal penyewa.** Hanya tampil sekali, jadi kirim saat itu juga. Penyewa menggantinya saat pertama masuk.
+**Penyewa mengirim bukti transfer.** Buka **Tagihan > Bukti transfer** dan cocokkan dengan mutasi rekening, karena foto bukti transfer bisa dipalsukan. Kalau benar, tekan **Uang sudah masuk**. Jumlahnya bisa dikoreksi kalau yang masuk berbeda.
 
-**Penyewa mengirim bukti transfer.** Buka **Bukti bayar** dan cocokkan dengan mutasi rekening, karena foto bukti transfer bisa dipalsukan. Kalau benar, tekan **Uang sudah masuk**. Jumlahnya bisa dikoreksi kalau yang masuk berbeda.
+**Mengingatkan yang belum bayar.** Tekan **Ingatkan** di tagihannya. WhatsApp terbuka dengan pesan yang sudah jadi.
 
-**Penyewa membayar langsung atau mengirim bukti lewat WhatsApp.** Buka **Tagihan**, cari namanya, lalu tekan **Catat pembayaran**. Pilih transfer atau tunai, lalu isi jumlahnya.
+**Salah mencatat pembayaran.** Di tagihannya, tekan **Rincian**, lalu **Batalkan pembayaran**. Jumlahnya kembali menjadi sisa tagihan.
 
-**Dibayar sebagian.** Isi jumlah yang diterima. Sisanya dihitung otomatis dan bisa dibayar kapan saja. Setiap pembayaran punya kwitansi sendiri.
+**Permintaan survei atau booking.** Buka **Kotak masuk**, lalu balas lewat WhatsApp. Tekan **Sudah dihubungi**, **Jadi menyewa**, atau **Tidak jadi**. Kalau jadi menyewa, formulir penyewanya langsung terisi. Salah tekan bisa dibatalkan dengan **Urungkan**.
 
-**Salah mencatat pembayaran.** Di tagihannya, tekan **Batalkan pembayaran**. Jumlahnya kembali menjadi sisa tagihan.
+**Kerusakan.** Buka **Kotak masuk > Keluhan**, tulis balasan, lalu tekan **Mulai dikerjakan** atau **Sudah selesai**.
 
-**Kerusakan.** Buka **Keluhan**, tulis balasan, lalu ubah statusnya.
-
-**Penyewa pindah.** Buka halaman penyewa, lalu tekan **Akhiri sewa**. Unitnya kembali kosong. Tagihan setelah tanggal keluar dibatalkan, dan tunggakan tetap tercatat.
+**Penyewa pindah.** Buka halaman penyewa, lalu tekan **Akhiri sewa**. Tempatnya kembali kosong. Tagihan setelah tanggal keluar dibatalkan, dan tunggakan tetap tercatat.
 
 ## Laporan
 
@@ -45,18 +47,18 @@ Buka **Ringkasan** untuk melihat yang perlu ditangani, dan **Data unit** untuk m
 
 ## Mengganti gambar
 
-**Foto kamar, rumah, atau bangunan.** Buka **Properti**, pilih tempatnya, lalu tekan **Ganti** di bawah foto. Geser gambarnya sampai pas, lalu tekan **Pakai gambar ini**. Foto berlabel "Foto contoh" bukan foto asli, jadi ganti secepatnya.
+**Foto kamar, rumah, atau bangunan.** Buka **Kamar dan rumah**, pilih kamarnya atau tekan **Data dan foto**, lalu tekan **Ganti** di bawah foto. Geser gambarnya sampai pas, lalu tekan **Pakai gambar ini**. Foto berlabel "Foto contoh" bukan foto asli, jadi ganti secepatnya.
 
-**Gambar di halaman depan.** Buka **Tampilan beranda**, lalu tekan **Ganti gambar**. Tombol **Pakai bawaan** mengembalikan ilustrasinya.
+**Gambar di halaman depan.** Buka **Pengaturan > Tampilan beranda**, lalu tekan **Ganti gambar**. Tombol **Pakai bawaan** mengembalikan ilustrasinya.
 
 Bentuk bingkainya sudah ditentukan supaya tampilan website tetap rapi. Foto dari HP dengan ukuran asli memberi hasil paling tajam.
 
 ## Cara kerja tagihan
 
-- Tagihan sewa dibuat otomatis setiap bulan, beberapa hari sebelum jatuh tempo. Jumlah harinya diatur di **Pengaturan**.
+- Tagihan sewa dibuat otomatis setiap bulan, beberapa hari sebelum jatuh tempo. Jumlah harinya diatur di **Pengaturan > Umum**.
 - Jatuh tempo tanggal 29 sampai 31 memakai hari terakhir di bulan yang lebih pendek.
 - Kalau jatuh tempo berbeda dari tanggal masuk, bulan pertama penyewa baru dihitung per hari.
-- Mengubah harga unit tidak mengubah sewa yang sedang berjalan. Harga sewa diubah di halaman penyewa.
+- Mengubah harga unit tidak mengubah sewa yang sedang berjalan. Harga sewa diubah di halaman penyewa, tombol **Ubah sewa**.
 - Tidak ada denda otomatis.
 
 ## Yang perlu diingat
