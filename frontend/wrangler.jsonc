@@ -9,7 +9,8 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    // Isi dengan alamat Cloud Run saat deploy, tanpa garis miring di akhir.
-    "BACKEND_URL": ""
-  }
+    // Alamat backend di Render, tanpa garis miring di akhir.
+    "BACKEND_URL": "https://kosduls-api.onrender.com"
+  },
+  "observability": { "enabled": true }
 }

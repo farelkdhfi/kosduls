@@ -1,5 +1,5 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
-import { ApiError } from './api'
+import { ApiError, isStarting } from './api'
 
 /** Data akun yang sedang login. `null` berarti belum login. */
 export const meKey = ['me']
@@ -20,8 +20,11 @@ export function createQueryClient() {
       queries: {
         networkMode: 'always',
         staleTime: 60_000,
-        // Kesalahan 4xx tidak akan sembuh dengan mencoba lagi.
-        retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+        // Kesalahan 4xx tidak akan sembuh dengan mencoba lagi. Server yang sedang
+        // dinyalakan ditunggu sampai sekitar satu setengah menit.
+        retry: (count, error) =>
+          isStarting(error) ? count < 18 : count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+        retryDelay: (count, error) => (isStarting(error) ? 5000 : 1000 * 2 ** count),
       },
     },
   })

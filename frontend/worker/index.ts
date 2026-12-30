@@ -7,11 +7,8 @@ type Env = {
   PROXY_SECRET?: string
 }
 
-const unavailable = () =>
-  Response.json(
-    { error: { code: 'backend_unavailable', message: 'Server belum bisa dihubungi. Coba lagi sebentar.' } },
-    { status: 502 },
-  )
+const fail = (status: number, code: string, message: string) => Response.json({ error: { code, message } }, { status })
+const unavailable = () => fail(502, 'backend_unavailable', 'Server belum bisa dihubungi. Coba lagi sebentar.')
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -25,7 +22,14 @@ export default {
     headers.set('X-Kosduls-Proxy-Secret', env.PROXY_SECRET ?? '')
 
     try {
-      return await fetch(new Request(env.BACKEND_URL + pathname + search, new Request(request, { headers })))
+      const res = await fetch(new Request(env.BACKEND_URL + pathname + search, new Request(request, { headers })))
+      // Backend tidak pernah menjawab dengan HTML. Kalau ada, itu halaman tunggu
+      // atau halaman error milik hosting, karena servernya belum menyala.
+      if (res.headers.get('Content-Type')?.startsWith('text/html')) {
+        await res.body?.cancel()
+        return fail(503, 'backend_starting', 'Server sedang dinyalakan. Coba lagi sekitar satu menit lagi.')
+      }
+      return res
     } catch {
       return unavailable()
     }

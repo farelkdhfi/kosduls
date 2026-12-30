@@ -9,8 +9,8 @@
     "lint": "oxlint",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "preview:worker": "vite build && wrangler dev",
-    "deploy": "vite build && wrangler deploy"
+    "preview:worker": "vite build && wrangler dev --var BACKEND_URL:http://localhost:8080",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
