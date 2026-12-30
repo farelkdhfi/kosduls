@@ -1,0 +1,28 @@
+# Pengaturan server backend di Render. Panduannya ada di docs/rilis.md.
+services:
+  - type: web
+    name: kosduls-api
+    runtime: docker
+    plan: free
+    region: singapore # sama dengan database di Neon
+    branch: main
+    rootDir: backend
+    healthCheckPath: /api/v1/health
+    # Versi baru hanya dipasang kalau tes di GitHub Actions lolos.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: APP_ENV
+        value: production
+      # sync: false berarti nilainya diisi di dashboard Render, bukan di sini.
+      - key: DATABASE_URL
+        sync: false
+      - key: PUBLIC_ORIGIN
+        sync: false
+      - key: PROXY_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
