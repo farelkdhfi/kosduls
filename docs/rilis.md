@@ -2,7 +2,7 @@
 
 | Bagian | Tempat | Alamat |
 |---|---|---|
-| Website | Cloudflare Workers | https://kosduls.farelkdhfi.workers.dev |
+| Website | Cloudflare Workers | https://kosduls.sewakos.workers.dev |
 | Backend | Railway, Singapore | https://kosduls-api-production.up.railway.app |
 | Database | Neon, Singapore | Project khusus produksi, terpisah dari database percobaan |
 | Foto | Cloudinary | |
