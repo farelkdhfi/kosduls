@@ -2,9 +2,11 @@
 
 Website untuk mencari, menyewa, dan mengelola kos serta kontrakan.
 
+**Website:** https://kosduls.farelkdhfi.workers.dev
+
 | Bagian | Teknologi | Tempat jalan |
 |---|---|---|
-| `backend/` | Go, Gin, pgx, sqlc, goose | Render |
+| `backend/` | Go, Gin, pgx, sqlc, goose | Railway |
 | `frontend/` | React, TypeScript, Vite, Tailwind CSS | Cloudflare Workers |
 | Database | PostgreSQL | Neon |
 | Foto | Cloudinary | Cloudinary |
@@ -60,7 +62,7 @@ Langkah rilis, pembaruan, dan cadangan database ada di [docs/rilis.md](docs/rili
 - **Percobaan login dibatasi lewat database**, karena hitungan di memori hilang setiap kali server dimulai ulang.
 - **Foto dikecilkan di browser sebelum diunggah.** Unggahan lebih cepat di sinyal lemah, dan lokasi GPS di dalam foto ikut hilang.
 - **Harga dan jatuh tempo disalin ke data sewa.** Mengubah harga kamar atau pengaturan tidak mengubah sewa yang sedang berjalan.
-- **Tagihan dibuat saat halamannya dibuka, bukan lewat jadwal.** Server gratis di Render mati saat tidak ada pengunjung, sedangkan perintah pembuatannya aman dijalankan berkali-kali.
+- **Tagihan dibuat saat halamannya dibuka, bukan lewat jadwal.** Server gratis bisa tidur saat tidak ada pengunjung, sedangkan perintah pembuatannya aman dijalankan berkali-kali.
 - **Bukti bayar dan foto keluhan tidak punya alamat publik.** Gambarnya diambil lewat backend setelah pemiliknya diperiksa.
 - **Laporan diunduh sebagai Excel, bukan CSV.** Pemisah kolom CSV tergantung pengaturan bahasa komputer, jadi sering berantakan saat dibuka.
 - **Di produksi, backend hanya menerima permintaan dari worker.** Buktinya `PROXY_SECRET`. Tanpa itu, alamat IP pengunjung tidak bisa dipercaya dan batas percobaan login bisa dilewati.

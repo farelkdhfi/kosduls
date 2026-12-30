@@ -2,8 +2,8 @@
 
 | Bagian | Tempat | Alamat |
 |---|---|---|
-| Website | Cloudflare Workers | `https://kosduls.<subdomain>.workers.dev` |
-| Backend | Render, Singapore | `https://kosduls-api.onrender.com` |
+| Website | Cloudflare Workers | https://kosduls.farelkdhfi.workers.dev |
+| Backend | Railway, Singapore | https://kosduls-api-production.up.railway.app |
 | Database | Neon, Singapore | Project khusus produksi, terpisah dari database percobaan |
 | Foto | Cloudinary | |
 
@@ -53,23 +53,35 @@ npx wrangler secret put PROXY_SECRET
 
 ### 3. Backend
 
-1. Di Render, klik **New > Blueprint**, lalu hubungkan repo `kosduls`. Pengaturannya dibaca dari `render.yaml`.
-2. Isi nilai yang diminta:
+1. Masuk ke Railway dengan GitHub, klik **New Project > Deploy from GitHub repo**, lalu pilih `kosduls`. Deploy pertama gagal karena belum diatur. Itu normal.
+2. Di **Settings**:
+
+| Pengaturan | Isi |
+|---|---|
+| Root Directory | `/backend`, lalu klik centang supaya tersimpan |
+| Region | Southeast Asia (Singapore), sama dengan database |
+| Healthcheck Path | `/api/v1/health` |
+| Wait for CI | Nyala, supaya versi baru hanya dipasang kalau tes lolos |
+
+3. Di **Variables**:
 
 | Nama | Isi |
 |---|---|
+| `APP_ENV` | `production` |
+| `PORT` | `8080` |
 | `DATABASE_URL` | Alamat produksi dengan pooling |
 | `PUBLIC_ORIGIN` | Alamat website dari langkah 2, tanpa garis miring di akhir |
 | `PROXY_SECRET` | Kunci yang sama persis dengan di worker |
 | `CLOUDINARY_*` | Tiga nilai dari dashboard Cloudinary |
 
-3. Klik **Deploy Blueprint** dan tunggu statusnya **Live**.
-4. Cocokkan alamat servernya dengan `BACKEND_URL` di `frontend/wrangler.jsonc`. Kalau berbeda, ubah file itu lewat pull request, lalu jalankan `npm run deploy` lagi.
+4. Klik **Deploy**. Perubahan Settings dan Variables baru berlaku setelah tombol ini ditekan.
+5. Di **Settings > Networking**, klik **Generate Domain** dengan port `8080`.
+6. Isi alamatnya ke `BACKEND_URL` di `frontend/wrangler.jsonc` lewat pull request, lalu jalankan `npm run deploy` lagi.
 
 ### 4. Pemeriksaan
 
-- [ ] `https://kosduls-api.onrender.com/api/v1/health` menjawab `ok`
-- [ ] `https://kosduls-api.onrender.com/api/v1/units` menjawab `direct_access`. Artinya API tidak bisa dipakai tanpa lewat website
+- [ ] `https://kosduls-api-production.up.railway.app/api/v1/health` menjawab `ok`
+- [ ] `https://kosduls-api-production.up.railway.app/api/v1/units` menjawab `direct_access`. Artinya API tidak bisa dipakai tanpa lewat website
 - [ ] Beranda dan halaman cari tampil tanpa pesan error
 - [ ] Pemilik bisa masuk dan mengunggah foto kamar
 - [ ] Daftar percobaan dari HP di `docs/tahap-9.md`
@@ -77,10 +89,10 @@ npx wrangler secret put PROXY_SECRET
 ## Memperbarui website
 
 1. Kalau ada migrasi baru, jalankan dulu ke database produksi seperti di rilis pertama. Migrasi harus tetap cocok dengan kode versi lama, karena kode lama masih berjalan sampai versi baru siap.
-2. Gabungkan pull request ke `main`. Render memasang backend baru sendiri setelah tes lolos.
+2. Gabungkan pull request ke `main`. Railway memasang backend baru sendiri setelah tes lolos.
 3. Untuk frontend, jalankan `npm run deploy` dari `main` yang terbaru.
 
-**Kalau versi baru bermasalah:** di Render buka **Events** lalu pilih **Rollback** pada versi sebelumnya. Di Cloudflare buka **Deployments** milik worker, lalu kembalikan versi sebelumnya.
+**Kalau versi baru bermasalah:** di Railway buka **Deployments**, lalu pilih **Rollback** dari menu titik tiga pada versi sebelumnya. Di Cloudflare buka **Deployments** milik worker, lalu kembalikan versi sebelumnya.
 
 ## Cadangan database
 
@@ -103,14 +115,16 @@ pg_restore --no-owner -d $url_database_kosong "kosduls-2027-01-05.dump"
 
 | Gejala | Yang dicek |
 |---|---|
-| "Server sedang dinyalakan" sekitar satu menit | Normal di paket gratis, setelah 15 menit tanpa pengunjung |
-| Semua data gagal dimuat, API menjawab `direct_access` | `PROXY_SECRET` di worker dan Render berbeda |
-| Tidak bisa masuk, API menjawab `cross_site_request` | `PUBLIC_ORIGIN` di Render tidak sama dengan alamat website |
-| Render gagal menyala | Buka **Logs**. Pengaturan yang kurang disebutkan namanya |
+| "Server sedang dinyalakan" | Normal di paket gratis, setelah beberapa menit tanpa pengunjung |
+| Railway menulis "Railpack failed to prepare the build" | Root Directory belum tersimpan |
+| Semua data gagal dimuat sejak akhir Januari 2027 | Masa percobaan Railway habis, lihat bagian terakhir |
+| Semua data gagal dimuat, API menjawab `direct_access` | `PROXY_SECRET` di worker dan Railway berbeda |
+| Tidak bisa masuk, API menjawab `cross_site_request` | `PUBLIC_ORIGIN` di Railway tidak sama dengan alamat website |
+| Railway gagal menyala | Buka **Deploy Logs**. Pengaturan yang kurang disebutkan namanya |
 | Pemilik lupa password | `go run ./cmd/user reset-password` dengan alamat database produksi |
 
 ## Batas paket gratis
 
-- **Render:** server tidur setelah 15 menit tanpa pengunjung. Render tidak menyarankan paket ini untuk website yang dipakai sungguhan, jadi pindah ke paket berbayar kalau penyewa sudah bergantung padanya. Jangan memakai ping otomatis supaya server tetap menyala, karena Render menganggapnya penyalahgunaan.
+- **Railway:** masa percobaan 30 hari dengan kredit $5, mulai 30 Desember 2026. Setelah itu server berhenti sampai kita memilih paket Free dan deploy ulang. Paket Free memberi kredit $5 per bulan, tapi servernya tidur saat sepi dan region-nya ditentukan Railway. Kalau region-nya jauh dari Singapore, website jadi lebih lambat. Kalau penyewa sudah bergantung pada website ini, pindah ke paket berbayar.
 - **Neon:** database juga tidur setelah 5 menit, tapi bangunnya cepat.
-- **workers.dev:** cocok untuk mulai. Kalau nanti membeli domain, pasang di worker, lalu ganti `PUBLIC_ORIGIN` di Render.
+- **workers.dev:** cocok untuk mulai. Kalau nanti membeli domain, pasang di worker, lalu ganti `PUBLIC_ORIGIN` di Railway.
