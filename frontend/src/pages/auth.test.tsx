@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -117,4 +117,18 @@ it('tujuan setelah login tidak bisa diarahkan ke website lain', () => {
     expect(afterLogin(owner, bad)).toBe('/admin')
   }
   expect(afterLogin({ ...tenant, must_change_password: true }, '/penyewa/tagihan')).toBe('/penyewa/akun')
+})
+
+it('internet putus langsung diberitahukan, bukan menunggu terus', async () => {
+  open('/masuk')
+  await userEvent.type(await screen.findByLabelText('Email'), 'rina@contoh.id')
+  await userEvent.type(screen.getByLabelText('Password'), 'kunci rumah 77')
+  onlineManager.setOnline(false)
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+  try {
+    await userEvent.click(screen.getByRole('button', { name: 'Masuk' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Periksa koneksi internet')
+  } finally {
+    onlineManager.setOnline(true)
+  }
 })
