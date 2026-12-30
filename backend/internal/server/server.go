@@ -36,7 +36,7 @@ func (s *Server) Handler() http.Handler {
 	// Header X-Forwarded-For bisa dipalsukan pengunjung. Alamat IP yang sah
 	// dibaca lewat clientIP di auth.go.
 	_ = r.SetTrustedProxies(nil)
-	r.Use(requestLog(s.log), recovery(s.log), secureDefaults(), s.sameSiteOnly())
+	r.Use(requestLog(s.log), recovery(s.log), secureDefaults(), s.proxyOnly(), s.sameSiteOnly())
 
 	r.NoRoute(func(c *gin.Context) {
 		respondError(c, http.StatusNotFound, "not_found", "Alamat API tidak ditemukan.")
