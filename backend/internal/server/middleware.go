@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -39,7 +40,7 @@ func requestLog(log *slog.Logger) gin.HandlerFunc {
 
 func recovery(log *slog.Logger) gin.HandlerFunc {
 	return gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, err any) {
-		log.Error("panic", "request_id", c.GetString("request_id"), "error", err)
+		log.Error("panic", "request_id", c.GetString("request_id"), "error", err, "stack", string(debug.Stack()))
 		respondError(c, http.StatusInternalServerError, "internal_error", "Terjadi kesalahan di server. Coba lagi sebentar.")
 	})
 }
