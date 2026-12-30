@@ -524,6 +524,12 @@ type Setting struct {
 	InvoiceLeadDays   int16              `json:"invoice_lead_days"`
 }
 
+type SiteImage struct {
+	Slot      string             `json:"slot"`
+	PublicID  string             `json:"public_id"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Unit struct {
 	ID               int64              `json:"id"`
 	PropertyID       int64              `json:"property_id"`

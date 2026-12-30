@@ -36,3 +36,12 @@ DELETE FROM photos WHERE id = $1 RETURNING public_id;
 
 -- name: ListUnitPhotoIDs :many
 SELECT public_id FROM photos WHERE unit_id = sqlc.arg('unit_id')::bigint;
+
+-- name: ReplacePhoto :one
+-- Urutannya tetap, jadi foto sampul tetap menjadi sampul. Menjawab file yang lama.
+WITH old AS (SELECT p.id, p.public_id FROM photos p WHERE p.id = sqlc.arg('id') FOR UPDATE)
+UPDATE photos SET public_id = sqlc.arg('public_id') FROM old WHERE photos.id = old.id
+RETURNING old.public_id;
+
+-- name: PhotoExists :one
+SELECT EXISTS (SELECT 1 FROM photos WHERE id = $1);

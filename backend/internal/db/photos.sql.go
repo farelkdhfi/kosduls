@@ -133,6 +133,36 @@ func (q *Queries) ListUnitPhotoIDs(ctx context.Context, unitID int64) ([]string,
 	return items, nil
 }
 
+const photoExists = `-- name: PhotoExists :one
+SELECT EXISTS (SELECT 1 FROM photos WHERE id = $1)
+`
+
+func (q *Queries) PhotoExists(ctx context.Context, id int64) (bool, error) {
+	row := q.db.QueryRow(ctx, photoExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const replacePhoto = `-- name: ReplacePhoto :one
+WITH old AS (SELECT p.id, p.public_id FROM photos p WHERE p.id = $1 FOR UPDATE)
+UPDATE photos SET public_id = $2 FROM old WHERE photos.id = old.id
+RETURNING old.public_id
+`
+
+type ReplacePhotoParams struct {
+	ID       int64  `json:"id"`
+	PublicID string `json:"public_id"`
+}
+
+// Urutannya tetap, jadi foto sampul tetap menjadi sampul. Menjawab file yang lama.
+func (q *Queries) ReplacePhoto(ctx context.Context, arg ReplacePhotoParams) (string, error) {
+	row := q.db.QueryRow(ctx, replacePhoto, arg.ID, arg.PublicID)
+	var public_id string
+	err := row.Scan(&public_id)
+	return public_id, err
+}
+
 const setCoverPhoto = `-- name: SetCoverPhoto :execrows
 UPDATE photos
 SET sort_order = (
