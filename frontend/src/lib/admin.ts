@@ -109,9 +109,10 @@ export const useRemove = () => useChange((path: string) => api<void>(path, { met
 
 export const useSetCover = () => useChange((photoId: number) => api<void>(`/admin/photos/${photoId}/cover`, { method: 'POST' }))
 
-export const useUploadPhoto = (path: string) =>
-  useChange((file: Blob) => {
+/** POST menambah foto, PUT mengganti yang sudah ada. */
+export const useSendPhoto = () =>
+  useChange(({ method, path, file }: { method: 'POST' | 'PUT'; path: string; file: Blob }) => {
     const body = new FormData()
     body.set('photo', file)
-    return api<Photo>(path, { method: 'POST', body })
+    return api<Photo | undefined>(path, { method, body })
   })
