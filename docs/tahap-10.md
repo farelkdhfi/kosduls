@@ -76,3 +76,26 @@ git push -u origin tahap-10-frontend
 1. Kenapa Dockerfile dibagi menjadi dua tahap?
 2. Kenapa database produksi dipisah dari database percobaan?
 3. Apa itu cold start, dan bagaimana website ini menanganinya?
+
+## Pindah ke Railway
+
+Render ternyata meminta kartu untuk membuat server, jadi backend dipasang di Railway. Dockerfile dan kodenya tidak berubah. Yang diganti hanya alamat backend dan dokumennya, dan `render.yaml` dihapus.
+
+**Farel:**
+
+```
+git rm render.yaml
+git add docs/rilis.md docs/tahap-10.md README.md
+git commit -m "docs: pindahkan panduan rilis dari Render ke Railway"
+git push -u origin railway-docs
+```
+
+**Ardhi:**
+
+```
+git add frontend/wrangler.jsonc
+git commit -m "build(frontend): arahkan API ke backend di Railway"
+git add frontend/src frontend/worker docs/panduan-pemilik.md
+git commit -m "fix(frontend): sesuaikan pesan server yang sedang dinyalakan"
+git push -u origin railway-frontend
+```
