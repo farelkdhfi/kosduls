@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"kosduls/backend/internal/db"
 )
@@ -18,7 +19,8 @@ type leaseTerms struct {
 }
 
 func (in leaseTerms) check(f checker) {
-	f.require(in.MonthlyRent >= 1 && in.MonthlyRent <= maxPrice, "monthly_rent", "Isi harga sewa antara Rp1 dan Rp1 miliar.")
+	// Rp0 berarti penghuni gratis dan tidak pernah ditagih.
+	f.require(in.MonthlyRent >= 0 && in.MonthlyRent <= maxPrice, "monthly_rent", "Isi harga sewa antara Rp0 dan Rp1 miliar.")
 	f.deposit("deposit", in.Deposit)
 	f.dueDay("due_day", in.DueDay)
 }
@@ -28,6 +30,8 @@ func (s *Server) createLease(c *gin.Context) {
 		TenantID  int64  `json:"tenant_id"`
 		UnitID    int64  `json:"unit_id"`
 		StartDate string `json:"start_date"`
+		// Kosong berarti bulan ini, atau bulan masuknya kalau baru masuk nanti.
+		BillingStart string `json:"billing_start"`
 		leaseTerms
 	}
 	if !decodeJSON(c, &in) {
@@ -38,12 +42,25 @@ func (s *Server) createLease(c *gin.Context) {
 	// Sewa yang sudah lama berjalan juga perlu bisa dimasukkan.
 	start := f.date("start_date", in.StartDate, today().AddDate(-10, 0, 0), today().AddDate(0, 3, 0), "Pilih tanggal dari 10 tahun lalu sampai tiga bulan ke depan.")
 	in.leaseTerms.check(f)
+	firstMonth := start.Time.AddDate(0, 0, 1-start.Time.Day())
+	billing := f.month("billing_start", in.BillingStart)
+	if !billing.Valid {
+		billing = pgtype.Date{Time: firstMonth, Valid: true}
+		if billing.Time.Before(thisMonth()) {
+			billing.Time = thisMonth()
+		}
+	}
+	if len(f) == 0 {
+		f.require(!billing.Time.Before(firstMonth), "billing_start", "Tidak boleh sebelum bulan masuknya.")
+		f.require(!billing.Time.Before(thisMonth().AddDate(-2, 0, 0)) && !billing.Time.After(thisMonth().AddDate(1, 0, 0)),
+			"billing_start", "Pilih bulan dari dua tahun lalu sampai satu tahun ke depan.")
+	}
 	if f.failed(c) {
 		return
 	}
 
 	id, err := s.queries.CreateLease(c.Request.Context(), db.CreateLeaseParams{
-		UnitID: in.UnitID, TenantID: in.TenantID, StartDate: start, MonthlyRent: in.MonthlyRent, Deposit: in.Deposit, DueDay: in.DueDay,
+		UnitID: in.UnitID, TenantID: in.TenantID, StartDate: start, MonthlyRent: in.MonthlyRent, Deposit: in.Deposit, DueDay: in.DueDay, BillingStart: billing,
 	})
 	switch {
 	// Dua orang bisa menekan tombol bersamaan. Aturan di database yang
@@ -74,7 +91,9 @@ func (s *Server) updateLease(c *gin.Context) {
 	if f.failed(c) {
 		return
 	}
-	n, err := s.queries.UpdateLease(c.Request.Context(), db.UpdateLeaseParams{ID: id, MonthlyRent: in.MonthlyRent, Deposit: in.Deposit, DueDay: in.DueDay})
+	n, err := s.queries.UpdateLease(c.Request.Context(), db.UpdateLeaseParams{
+		ID: id, MonthlyRent: in.MonthlyRent, Deposit: in.Deposit, DueDay: in.DueDay, Today: pgtype.Date{Time: today(), Valid: true},
+	})
 	if err != nil {
 		s.internalError(c, "ubah sewa", err)
 		return

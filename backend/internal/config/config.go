@@ -15,8 +15,8 @@ type Config struct {
 	DatabaseURL string
 	// PublicOrigin adalah alamat website, misalnya https://kosduls.com.
 	PublicOrigin string
-	// ProxySecret membuktikan bahwa permintaan datang dari worker Cloudflare
-	// kita, jadi alamat IP pengunjung yang dibawanya boleh dipercaya.
+	// ProxySecret membuktikan bahwa permintaan datang dari worker Cloudflare,
+	// jadi alamat IP pengunjung yang dibawanya boleh dipercaya.
 	ProxySecret string
 
 	CloudinaryCloudName, CloudinaryAPIKey, CloudinaryAPISecret string

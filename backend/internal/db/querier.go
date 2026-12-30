@@ -12,6 +12,7 @@ import (
 )
 
 type Querier interface {
+	// Jumlahnya boleh dikoreksi kalau uang yang masuk berbeda dari yang diisi penyewa.
 	AcceptPayment(ctx context.Context, arg AcceptPaymentParams) (int64, error)
 	AddLoginAttempt(ctx context.Context, arg AddLoginAttemptParams) (int64, error)
 	AddPhoto(ctx context.Context, arg AddPhotoParams) (int64, error)
@@ -29,6 +30,8 @@ type Querier interface {
 	CreateComplaint(ctx context.Context, arg CreateComplaintParams) (int64, error)
 	CreateExpense(ctx context.Context, arg CreateExpenseParams) (int64, error)
 	CreateInquiry(ctx context.Context, arg CreateInquiryParams) error
+	// Tagihan di luar sewa bulanan. Boleh juga untuk sewa yang sudah berakhir.
+	CreateInvoice(ctx context.Context, arg CreateInvoiceParams) (int64, error)
 	// Tidak ada baris yang kembali kalau akunnya bukan penyewa aktif, atau
 	// huniannya tidak ada atau sedang diperbaiki.
 	CreateLease(ctx context.Context, arg CreateLeaseParams) (int64, error)
@@ -44,25 +47,24 @@ type Querier interface {
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 	DeleteUnit(ctx context.Context, id int64) (int64, error)
 	EndLease(ctx context.Context, arg EndLeaseParams) (int64, error)
-	// Membuat tagihan yang sudah waktunya muncul. Aman dijalankan berkali-kali,
-	// karena satu sewa hanya boleh punya satu tagihan per bulan.
+	// Membuat tagihan sewa yang sudah waktunya muncul. Aman dijalankan berkali-kali,
+	// karena satu sewa hanya boleh punya satu tagihan sewa per bulan.
 	//
-	// Tagihan pertama jatuh tempo paling awal di tanggal masuk. Sewa lama yang baru
-	// dicatat hanya ditagih mulai bulan pencatatannya, supaya tidak tiba-tiba muncul
-	// tunggakan bertahun-tahun.
-	//
-	// Kalau jatuh tempo mengikuti tanggal masuk, setiap tagihan bernilai penuh. Kalau
-	// tanggalnya disamakan untuk semua penyewa, bulan pertama dihitung per hari dan
-	// dibulatkan ke ribuan. Tanpa ini, penyewa yang masuk tanggal 29 dengan jatuh
-	// tempo tanggal 5 membayar dua bulan penuh dalam seminggu.
+	// Tagihan pertama jatuh tempo paling awal di tanggal masuk. Kalau jatuh tempo
+	// mengikuti tanggal masuk, setiap tagihan bernilai penuh. Kalau tanggalnya
+	// berbeda, bulan pertama dihitung per hari dan dibulatkan ke ribuan, supaya
+	// penyewa yang masuk di akhir bulan tidak membayar dua bulan penuh sekaligus.
 	GenerateInvoices(ctx context.Context, today pgtype.Date) error
 	GetCatalogUnit(ctx context.Context, slug string) (UnitCatalog, error)
 	GetComplaintPhoto(ctx context.Context, id int64) (GetComplaintPhotoRow, error)
 	GetInvoice(ctx context.Context, id int64) (InvoiceOverview, error)
 	GetLease(ctx context.Context, id int64) (Lease, error)
+	// Sisa di kwitansi dihitung saat pembayaran itu diterima, jadi kwitansi lama tidak
+	// berubah setelah ada pembayaran berikutnya.
 	GetPayment(ctx context.Context, id int64) (GetPaymentRow, error)
 	GetProperty(ctx context.Context, id int64) (Property, error)
-	// Akun yang dinonaktifkan langsung kehilangan akses, walau sesinya masih ada.
+	// Akun yang dinonaktifkan atau dihapus emailnya langsung kehilangan akses, walau
+	// sesinya masih ada.
 	GetSessionUser(ctx context.Context, tokenHash []byte) (User, error)
 	GetSettings(ctx context.Context) (Setting, error)
 	GetSummary(ctx context.Context) (GetSummaryRow, error)
@@ -81,6 +83,8 @@ type Querier interface {
 	// Foto unit tampil lebih dulu, lalu foto area bersama milik propertinya.
 	ListGallery(ctx context.Context, arg ListGalleryParams) ([]string, error)
 	ListInquiries(ctx context.Context, arg ListInquiriesParams) ([]ListInquiriesRow, error)
+	ListInvoicePayments(ctx context.Context, invoiceIds []int64) ([]ListInvoicePaymentsRow, error)
+	// Status "sebagian" juga memuat tagihan telat yang sudah dibayar sebagian.
 	ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]ListInvoicesRow, error)
 	ListPayments(ctx context.Context, arg ListPaymentsParams) ([]ListPaymentsRow, error)
 	// Semua foto properti beserta foto unit-unitnya.
@@ -90,19 +94,25 @@ type Querier interface {
 	ListTenantComplaints(ctx context.Context, tenantID int64) ([]ListTenantComplaintsRow, error)
 	ListTenantInvoices(ctx context.Context, tenantID int64) ([]InvoiceOverview, error)
 	ListTenantLeases(ctx context.Context, tenantID int64) ([]ListTenantLeasesRow, error)
-	ListTenantPayments(ctx context.Context, tenantID int64) ([]ListTenantPaymentsRow, error)
 	ListTenants(ctx context.Context) ([]ListTenantsRow, error)
 	ListUnitPhotoIDs(ctx context.Context, unitID int64) ([]string, error)
+	// Semua unit beserta penghuninya. Tunggakan hanya memuat tagihan yang sudah lewat
+	// jatuh tempo.
+	ListUnitsOverview(ctx context.Context) ([]ListUnitsOverviewRow, error)
 	LogActivity(ctx context.Context, arg LogActivityParams) error
-	RecordCashPayment(ctx context.Context, arg RecordCashPaymentParams) (int64, error)
+	// Pembayaran yang dicatat pemilik langsung dianggap diterima.
+	RecordPayment(ctx context.Context, arg RecordPaymentParams) (int64, error)
 	// Berlaku juga untuk pembayaran yang telanjur diterima. Nomor kwitansinya
 	// tetap tersimpan sebagai jejak, tapi kwitansinya tidak bisa diunduh lagi.
 	RejectPayment(ctx context.Context, arg RejectPaymentParams) (int64, error)
-	// Pemasukan dihitung di bulan uangnya diterima, bukan bulan tagihannya. Bulan
-	// tanpa transaksi tetap muncul dengan nilai nol.
+	// Pemasukan dihitung di tanggal uangnya diterima, pengeluaran di tanggal uangnya
+	// keluar, dan tagihan di tanggal jatuh temponya. Pengeluaran tanpa properti masuk
+	// ke kelompok "umum".
 	ReportByMonth(ctx context.Context, arg ReportByMonthParams) ([]ReportByMonthRow, error)
-	// Rincian untuk file Excel, dari yang paling lama.
-	ReportTransactions(ctx context.Context, arg ReportTransactionsParams) ([]ReportTransactionsRow, error)
+	ReportByUnit(ctx context.Context, arg ReportByUnitParams) ([]ReportByUnitRow, error)
+	ReportExpenses(ctx context.Context, arg ReportExpensesParams) ([]ReportExpensesRow, error)
+	ReportInvoices(ctx context.Context, arg ReportInvoicesParams) ([]ReportInvoicesRow, error)
+	ReportPayments(ctx context.Context, arg ReportPaymentsParams) ([]ReportPaymentsRow, error)
 	// Foto sampul adalah foto dengan urutan terkecil.
 	SetCoverPhoto(ctx context.Context, id int64) (int64, error)
 	SetInvoiceCancelled(ctx context.Context, arg SetInvoiceCancelledParams) (int64, error)
@@ -113,8 +123,9 @@ type Querier interface {
 	UpdateComplaint(ctx context.Context, arg UpdateComplaintParams) (UpdateComplaintRow, error)
 	UpdateExpense(ctx context.Context, arg UpdateExpenseParams) (int64, error)
 	UpdateInquiry(ctx context.Context, arg UpdateInquiryParams) (string, error)
-	// Tagihan yang sudah punya bukti atau sudah lunas tidak bisa diubah lagi.
+	// Tagihan yang lunas, atau yang buktinya sedang diperiksa, tidak bisa diubah.
 	UpdateInvoice(ctx context.Context, arg UpdateInvoiceParams) (int64, error)
+	// Penghuni gratis yang mulai membayar ditagih sejak bulan ini, bukan sejak ia masuk.
 	UpdateLease(ctx context.Context, arg UpdateLeaseParams) (int64, error)
 	// slug tidak ikut berubah, supaya tautan yang sudah dibagikan tetap bisa dibuka.
 	UpdateProperty(ctx context.Context, arg UpdatePropertyParams) (int64, error)

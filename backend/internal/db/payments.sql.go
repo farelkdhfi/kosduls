@@ -14,17 +14,26 @@ import (
 const acceptPayment = `-- name: AcceptPayment :execrows
 UPDATE payments
 SET status = 'diterima', reviewed_by = $1::bigint, reviewed_at = now(),
+    amount = coalesce($2::bigint, amount), note = $3::text,
     receipt_number = 'KWT-' || to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYY') || '-' || lpad(nextval('receipt_number_seq')::text, 5, '0')
-WHERE id = $2 AND status = 'menunggu'
+WHERE id = $4 AND status = 'menunggu'
 `
 
 type AcceptPaymentParams struct {
-	OwnerID int64 `json:"owner_id"`
-	ID      int64 `json:"id"`
+	OwnerID int64       `json:"owner_id"`
+	Amount  pgtype.Int8 `json:"amount"`
+	Note    string      `json:"note"`
+	ID      int64       `json:"id"`
 }
 
+// Jumlahnya boleh dikoreksi kalau uang yang masuk berbeda dari yang diisi penyewa.
 func (q *Queries) AcceptPayment(ctx context.Context, arg AcceptPaymentParams) (int64, error) {
-	result, err := q.db.Exec(ctx, acceptPayment, arg.OwnerID, arg.ID)
+	result, err := q.db.Exec(ctx, acceptPayment,
+		arg.OwnerID,
+		arg.Amount,
+		arg.Note,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -33,9 +42,13 @@ func (q *Queries) AcceptPayment(ctx context.Context, arg AcceptPaymentParams) (i
 
 const getPayment = `-- name: GetPayment :one
 SELECT
-    pay.id, pay.method, pay.status, pay.paid_on, pay.proof_public_id, pay.receipt_number, pay.reviewed_at,
+    pay.id, pay.invoice_id, pay.method, pay.status, pay.amount, pay.note, pay.paid_on, pay.proof_public_id, pay.receipt_number, pay.reviewed_at,
     coalesce(r.name, '')::text AS reviewer_name,
-    o.period, o.amount, o.tenant_id, o.tenant_name, o.unit_name, o.property_name
+    (o.amount - (
+        SELECT coalesce(sum(x.amount), 0) FROM payments x
+        WHERE x.invoice_id = pay.invoice_id AND x.status = 'diterima' AND (x.reviewed_at, x.id) <= (pay.reviewed_at, pay.id)
+    ))::bigint AS remaining_after,
+    o.period, o.description, o.tenant_id, o.tenant_name, o.unit_name, o.property_name
 FROM payments pay
 JOIN invoice_overview o ON o.id = pay.invoice_id
 LEFT JOIN users r ON r.id = pay.reviewed_by
@@ -43,36 +56,46 @@ WHERE pay.id = $1
 `
 
 type GetPaymentRow struct {
-	ID            int64              `json:"id"`
-	Method        PaymentMethod      `json:"method"`
-	Status        PaymentStatus      `json:"status"`
-	PaidOn        pgtype.Date        `json:"paid_on"`
-	ProofPublicID pgtype.Text        `json:"proof_public_id"`
-	ReceiptNumber pgtype.Text        `json:"receipt_number"`
-	ReviewedAt    pgtype.Timestamptz `json:"reviewed_at"`
-	ReviewerName  string             `json:"reviewer_name"`
-	Period        pgtype.Date        `json:"period"`
-	Amount        int64              `json:"amount"`
-	TenantID      int64              `json:"tenant_id"`
-	TenantName    string             `json:"tenant_name"`
-	UnitName      string             `json:"unit_name"`
-	PropertyName  string             `json:"property_name"`
+	ID             int64              `json:"id"`
+	InvoiceID      int64              `json:"invoice_id"`
+	Method         PaymentMethod      `json:"method"`
+	Status         PaymentStatus      `json:"status"`
+	Amount         int64              `json:"amount"`
+	Note           string             `json:"note"`
+	PaidOn         pgtype.Date        `json:"paid_on"`
+	ProofPublicID  pgtype.Text        `json:"proof_public_id"`
+	ReceiptNumber  pgtype.Text        `json:"receipt_number"`
+	ReviewedAt     pgtype.Timestamptz `json:"reviewed_at"`
+	ReviewerName   string             `json:"reviewer_name"`
+	RemainingAfter int64              `json:"remaining_after"`
+	Period         pgtype.Date        `json:"period"`
+	Description    string             `json:"description"`
+	TenantID       int64              `json:"tenant_id"`
+	TenantName     string             `json:"tenant_name"`
+	UnitName       string             `json:"unit_name"`
+	PropertyName   string             `json:"property_name"`
 }
 
+// Sisa di kwitansi dihitung saat pembayaran itu diterima, jadi kwitansi lama tidak
+// berubah setelah ada pembayaran berikutnya.
 func (q *Queries) GetPayment(ctx context.Context, id int64) (GetPaymentRow, error) {
 	row := q.db.QueryRow(ctx, getPayment, id)
 	var i GetPaymentRow
 	err := row.Scan(
 		&i.ID,
+		&i.InvoiceID,
 		&i.Method,
 		&i.Status,
+		&i.Amount,
+		&i.Note,
 		&i.PaidOn,
 		&i.ProofPublicID,
 		&i.ReceiptNumber,
 		&i.ReviewedAt,
 		&i.ReviewerName,
+		&i.RemainingAfter,
 		&i.Period,
-		&i.Amount,
+		&i.Description,
 		&i.TenantID,
 		&i.TenantName,
 		&i.UnitName,
@@ -83,27 +106,32 @@ func (q *Queries) GetPayment(ctx context.Context, id int64) (GetPaymentRow, erro
 
 const listPayments = `-- name: ListPayments :many
 SELECT
-    pay.id, pay.method, pay.status, pay.paid_on, pay.reject_reason, pay.receipt_number, pay.created_at,
+    pay.id, pay.method, pay.status, pay.amount, pay.note, pay.paid_on, pay.reject_reason, pay.receipt_number, pay.created_at,
     (pay.proof_public_id IS NOT NULL)::boolean AS has_proof,
-    o.id AS invoice_id, o.period, o.amount, o.tenant_name, o.tenant_phone, o.unit_name, o.property_name,
+    o.id AS invoice_id, o.period, o.description, o.amount AS invoice_amount, o.remaining,
+    o.tenant_name, o.tenant_phone, o.unit_name, o.property_name,
     count(*) OVER () AS total
 FROM payments pay
 JOIN invoice_overview o ON o.id = pay.invoice_id
-WHERE $1::payment_status IS NULL OR pay.status = $1
+WHERE ($1::payment_status IS NULL OR pay.status = $1)
+  AND ($2::property_type IS NULL OR o.property_type = $2)
 ORDER BY pay.created_at DESC, pay.id DESC
-LIMIT $2 OFFSET $3
+LIMIT $3 OFFSET $4
 `
 
 type ListPaymentsParams struct {
-	Status     NullPaymentStatus `json:"status"`
-	PageLimit  int32             `json:"page_limit"`
-	PageOffset int32             `json:"page_offset"`
+	Status       NullPaymentStatus `json:"status"`
+	PropertyType NullPropertyType  `json:"property_type"`
+	PageLimit    int32             `json:"page_limit"`
+	PageOffset   int32             `json:"page_offset"`
 }
 
 type ListPaymentsRow struct {
 	ID            int64              `json:"id"`
 	Method        PaymentMethod      `json:"method"`
 	Status        PaymentStatus      `json:"status"`
+	Amount        int64              `json:"amount"`
+	Note          string             `json:"note"`
 	PaidOn        pgtype.Date        `json:"paid_on"`
 	RejectReason  pgtype.Text        `json:"reject_reason"`
 	ReceiptNumber pgtype.Text        `json:"receipt_number"`
@@ -111,7 +139,9 @@ type ListPaymentsRow struct {
 	HasProof      bool               `json:"has_proof"`
 	InvoiceID     int64              `json:"invoice_id"`
 	Period        pgtype.Date        `json:"period"`
-	Amount        int64              `json:"amount"`
+	Description   string             `json:"description"`
+	InvoiceAmount int64              `json:"invoice_amount"`
+	Remaining     int64              `json:"remaining"`
 	TenantName    string             `json:"tenant_name"`
 	TenantPhone   string             `json:"tenant_phone"`
 	UnitName      string             `json:"unit_name"`
@@ -120,7 +150,12 @@ type ListPaymentsRow struct {
 }
 
 func (q *Queries) ListPayments(ctx context.Context, arg ListPaymentsParams) ([]ListPaymentsRow, error) {
-	rows, err := q.db.Query(ctx, listPayments, arg.Status, arg.PageLimit, arg.PageOffset)
+	rows, err := q.db.Query(ctx, listPayments,
+		arg.Status,
+		arg.PropertyType,
+		arg.PageLimit,
+		arg.PageOffset,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -132,6 +167,8 @@ func (q *Queries) ListPayments(ctx context.Context, arg ListPaymentsParams) ([]L
 			&i.ID,
 			&i.Method,
 			&i.Status,
+			&i.Amount,
+			&i.Note,
 			&i.PaidOn,
 			&i.RejectReason,
 			&i.ReceiptNumber,
@@ -139,7 +176,9 @@ func (q *Queries) ListPayments(ctx context.Context, arg ListPaymentsParams) ([]L
 			&i.HasProof,
 			&i.InvoiceID,
 			&i.Period,
-			&i.Amount,
+			&i.Description,
+			&i.InvoiceAmount,
+			&i.Remaining,
 			&i.TenantName,
 			&i.TenantPhone,
 			&i.UnitName,
@@ -156,73 +195,36 @@ func (q *Queries) ListPayments(ctx context.Context, arg ListPaymentsParams) ([]L
 	return items, nil
 }
 
-const listTenantPayments = `-- name: ListTenantPayments :many
-SELECT pay.id, pay.invoice_id, pay.method, pay.status, pay.paid_on, pay.reject_reason, pay.created_at,
-       (pay.proof_public_id IS NOT NULL)::boolean AS has_proof
-FROM payments pay
-JOIN invoices i ON i.id = pay.invoice_id
-JOIN leases l ON l.id = i.lease_id
-WHERE l.tenant_id = $1
-ORDER BY pay.created_at DESC, pay.id DESC
-`
-
-type ListTenantPaymentsRow struct {
-	ID           int64              `json:"id"`
-	InvoiceID    int64              `json:"invoice_id"`
-	Method       PaymentMethod      `json:"method"`
-	Status       PaymentStatus      `json:"status"`
-	PaidOn       pgtype.Date        `json:"paid_on"`
-	RejectReason pgtype.Text        `json:"reject_reason"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	HasProof     bool               `json:"has_proof"`
-}
-
-func (q *Queries) ListTenantPayments(ctx context.Context, tenantID int64) ([]ListTenantPaymentsRow, error) {
-	rows, err := q.db.Query(ctx, listTenantPayments, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListTenantPaymentsRow{}
-	for rows.Next() {
-		var i ListTenantPaymentsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.InvoiceID,
-			&i.Method,
-			&i.Status,
-			&i.PaidOn,
-			&i.RejectReason,
-			&i.CreatedAt,
-			&i.HasProof,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const recordCashPayment = `-- name: RecordCashPayment :one
-INSERT INTO payments (invoice_id, method, status, paid_on, submitted_by, reviewed_by, reviewed_at, receipt_number)
-SELECT i.id, 'tunai', 'diterima', $1::date, $2::bigint, $2::bigint, now(),
+const recordPayment = `-- name: RecordPayment :one
+INSERT INTO payments (invoice_id, method, amount, note, status, paid_on, submitted_by, reviewed_by, reviewed_at, receipt_number)
+SELECT i.id, $1::payment_method, $2::bigint, $3::text, 'diterima', $4::date,
+       $5::bigint, $5::bigint, now(),
        'KWT-' || to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYY') || '-' || lpad(nextval('receipt_number_seq')::text, 5, '0')
 FROM invoices i
-WHERE i.id = $3 AND NOT i.is_cancelled
+WHERE i.id = $6 AND NOT i.is_cancelled
+  AND NOT EXISTS (SELECT 1 FROM payments pay WHERE pay.invoice_id = i.id AND pay.status = 'menunggu')
 RETURNING id
 `
 
-type RecordCashPaymentParams struct {
-	PaidOn    pgtype.Date `json:"paid_on"`
-	OwnerID   int64       `json:"owner_id"`
-	InvoiceID int64       `json:"invoice_id"`
+type RecordPaymentParams struct {
+	Method    PaymentMethod `json:"method"`
+	Amount    int64         `json:"amount"`
+	Note      string        `json:"note"`
+	PaidOn    pgtype.Date   `json:"paid_on"`
+	OwnerID   int64         `json:"owner_id"`
+	InvoiceID int64         `json:"invoice_id"`
 }
 
-func (q *Queries) RecordCashPayment(ctx context.Context, arg RecordCashPaymentParams) (int64, error) {
-	row := q.db.QueryRow(ctx, recordCashPayment, arg.PaidOn, arg.OwnerID, arg.InvoiceID)
+// Pembayaran yang dicatat pemilik langsung dianggap diterima.
+func (q *Queries) RecordPayment(ctx context.Context, arg RecordPaymentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, recordPayment,
+		arg.Method,
+		arg.Amount,
+		arg.Note,
+		arg.PaidOn,
+		arg.OwnerID,
+		arg.InvoiceID,
+	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -251,15 +253,16 @@ func (q *Queries) RejectPayment(ctx context.Context, arg RejectPaymentParams) (i
 }
 
 const submitPayment = `-- name: SubmitPayment :one
-INSERT INTO payments (invoice_id, method, paid_on, proof_public_id, submitted_by)
-SELECT i.id, 'transfer', $1::date, $2::text, l.tenant_id
+INSERT INTO payments (invoice_id, method, amount, paid_on, proof_public_id, submitted_by)
+SELECT i.id, 'transfer', $1::bigint, $2::date, $3::text, l.tenant_id
 FROM invoices i
 JOIN leases l ON l.id = i.lease_id
-WHERE i.id = $3 AND l.tenant_id = $4 AND NOT i.is_cancelled
+WHERE i.id = $4 AND l.tenant_id = $5 AND NOT i.is_cancelled
 RETURNING id
 `
 
 type SubmitPaymentParams struct {
+	Amount        int64       `json:"amount"`
 	PaidOn        pgtype.Date `json:"paid_on"`
 	ProofPublicID string      `json:"proof_public_id"`
 	InvoiceID     int64       `json:"invoice_id"`
@@ -269,6 +272,7 @@ type SubmitPaymentParams struct {
 // Tidak ada baris yang kembali kalau tagihannya bukan milik penyewa ini.
 func (q *Queries) SubmitPayment(ctx context.Context, arg SubmitPaymentParams) (int64, error) {
 	row := q.db.QueryRow(ctx, submitPayment,
+		arg.Amount,
 		arg.PaidOn,
 		arg.ProofPublicID,
 		arg.InvoiceID,

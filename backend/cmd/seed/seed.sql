@@ -50,7 +50,7 @@ WITH tenant AS (
     VALUES ('tenant', 'Penyewa Contoh', 'penyewa@contoh.invalid', '!')
     RETURNING id
 )
-INSERT INTO leases (unit_id, tenant_id, start_date, monthly_rent, due_day)
-SELECT u.id, tenant.id, current_date, u.monthly_price, 5
+INSERT INTO leases (unit_id, tenant_id, start_date, monthly_rent, due_day, billing_start)
+SELECT u.id, tenant.id, current_date, u.monthly_price, 5, date_trunc('month', now())::date
 FROM units u, tenant
 WHERE u.slug = 'kos-contoh-melati-kamar-2';

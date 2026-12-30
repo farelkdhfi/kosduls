@@ -20,10 +20,12 @@ const (
 	paymentsPerPage = 20
 )
 
-type tenantPaymentJSON struct {
+type paymentJSON struct {
 	ID           int64            `json:"id"`
 	Method       db.PaymentMethod `json:"method"`
 	Status       db.PaymentStatus `json:"status"`
+	Amount       int64            `json:"amount"`
+	Note         string           `json:"note"`
 	PaidOn       string           `json:"paid_on"`
 	RejectReason *string          `json:"reject_reason"`
 	HasProof     bool             `json:"has_proof"`
@@ -48,25 +50,10 @@ func (s *Server) listTenantInvoices(c *gin.Context) {
 		s.internalError(c, "ambil tagihan", err)
 		return
 	}
-	payments, err := s.queries.ListTenantPayments(ctx, tenantID)
+	out, err := s.invoicesJSON(ctx, invoices)
 	if err != nil {
 		s.internalError(c, "ambil pembayaran", err)
 		return
-	}
-	byInvoice := map[int64][]tenantPaymentJSON{}
-	for _, p := range payments {
-		byInvoice[p.InvoiceID] = append(byInvoice[p.InvoiceID], tenantPaymentJSON{
-			ID: p.ID, Method: p.Method, Status: p.Status, PaidOn: p.PaidOn.Time.Format(time.DateOnly),
-			RejectReason: textPtr(p.RejectReason), HasProof: p.HasProof, CreatedAt: p.CreatedAt.Time,
-		})
-	}
-	out := make([]gin.H, len(invoices))
-	for i, o := range invoices {
-		out[i] = gin.H{
-			"id": o.ID, "period": o.Period.Time.Format("2006-01"), "amount": o.Amount, "due_date": o.DueDate.Time.Format(time.DateOnly),
-			"status": o.Status, "unit_name": o.UnitName, "property_name": o.PropertyName,
-			"payments": append([]tenantPaymentJSON{}, byInvoice[o.ID]...),
-		}
 	}
 	respondData(c, http.StatusOK, out)
 }
@@ -104,7 +91,7 @@ func (s *Server) submitPayment(c *gin.Context) {
 		s.internalError(c, "ambil tagihan", err)
 		return
 	}
-	if invoice.Status != "belum_bayar" && invoice.Status != "telat" {
+	if !slices.Contains([]string{"belum_bayar", "sebagian", "telat"}, invoice.Status) {
 		s.explainInvoice(c, id)
 		return
 	}
@@ -115,6 +102,8 @@ func (s *Server) submitPayment(c *gin.Context) {
 	}
 	f := checker{}
 	paidOn := f.date("paid_on", c.PostForm("paid_on"), today().AddDate(0, -3, 0), today(), "Pilih tanggal transfer dalam tiga bulan terakhir.")
+	amount, err := strconv.ParseInt(c.PostForm("amount"), 10, 64)
+	f.require(err == nil && amount >= 1 && amount <= invoice.Remaining, "amount", "Isi antara Rp1 dan "+rupiah(invoice.Remaining)+".")
 	if f.failed(c) {
 		return
 	}
@@ -122,10 +111,10 @@ func (s *Server) submitPayment(c *gin.Context) {
 	if s.uploadFailed(c, "proof", err) {
 		return
 	}
-	paymentID, err := s.queries.SubmitPayment(ctx, db.SubmitPaymentParams{InvoiceID: id, TenantID: tenant.ID, PaidOn: paidOn, ProofPublicID: proofID})
+	paymentID, err := s.queries.SubmitPayment(ctx, db.SubmitPaymentParams{InvoiceID: id, TenantID: tenant.ID, Amount: amount, PaidOn: paidOn, ProofPublicID: proofID})
 	if err != nil {
 		s.removePrivateFile(c, proofID)
-		if violates(err, "payments_one_open_per_invoice") || errors.Is(err, pgx.ErrNoRows) {
+		if violates(err, "payments_one_pending_per_invoice") || errors.Is(err, pgx.ErrNoRows) {
 			s.explainInvoice(c, id)
 			return
 		}
@@ -144,46 +133,63 @@ func (s *Server) removePrivateFile(c *gin.Context, publicID string) {
 	}
 }
 
-func (s *Server) recordCashPayment(c *gin.Context) {
+func (s *Server) recordPayment(c *gin.Context) {
 	id, ok := pathID(c)
 	if !ok {
 		return
 	}
 	var in struct {
-		PaidOn string `json:"paid_on"`
+		Method db.PaymentMethod `json:"method"`
+		Amount int64            `json:"amount"`
+		PaidOn string           `json:"paid_on"`
+		Note   string           `json:"note"`
 	}
 	if !decodeJSON(c, &in) {
 		return
 	}
 	f := checker{}
-	paidOn := f.date("paid_on", in.PaidOn, today().AddDate(-1, 0, 0), today(), "Pilih tanggal dalam satu tahun terakhir.")
+	f.require(in.Method == db.PaymentMethodTransfer || in.Method == db.PaymentMethodTunai, "method", "Pilih transfer atau tunai.")
+	f.amount("amount", in.Amount)
+	paidOn := f.date("paid_on", in.PaidOn, today().AddDate(-5, 0, 0), today(), "Pilih tanggal dalam lima tahun terakhir.")
+	note := f.text("note", in.Note, false, 300)
 	if f.failed(c) {
 		return
 	}
-	paymentID, err := s.queries.RecordCashPayment(c.Request.Context(), db.RecordCashPaymentParams{InvoiceID: id, OwnerID: currentUser(c).ID, PaidOn: paidOn})
-	if violates(err, "payments_one_open_per_invoice") || errors.Is(err, pgx.ErrNoRows) {
+	paymentID, err := s.queries.RecordPayment(c.Request.Context(), db.RecordPaymentParams{
+		InvoiceID: id, OwnerID: currentUser(c).ID, Method: in.Method, Amount: in.Amount, Note: note, PaidOn: paidOn,
+	})
+	switch {
+	case violates(err, "payments_fit_invoice"):
+		s.explainOverpayment(c, id)
+	case errors.Is(err, pgx.ErrNoRows):
 		s.explainInvoice(c, id)
+	case err != nil:
+		s.internalError(c, "catat pembayaran", err)
+	default:
+		s.logActivity(c, "record", "payment", paymentID, "")
+		respondData(c, http.StatusCreated, gin.H{"id": paymentID})
+	}
+}
+
+func (s *Server) explainOverpayment(c *gin.Context, invoiceID int64) {
+	invoice, err := s.queries.GetInvoice(c.Request.Context(), invoiceID)
+	if err != nil || invoice.Remaining == 0 {
+		s.explainInvoice(c, invoiceID)
 		return
 	}
-	if err != nil {
-		s.internalError(c, "catat bayar tunai", err)
-		return
-	}
-	s.logActivity(c, "cash", "payment", paymentID, "")
-	respondData(c, http.StatusCreated, gin.H{"id": paymentID})
+	respondInvalid(c, map[string]string{"amount": "Melebihi sisa tagihan. Paling banyak " + rupiah(invoice.Remaining) + "."})
 }
 
 func (s *Server) listPayments(c *gin.Context) {
 	f := checker{}
 	status := c.Query("status")
 	f.require(status == "" || slices.Contains([]string{"menunggu", "diterima", "ditolak"}, status), "status", "Status tidak dikenal.")
-	page, err := strconv.ParseInt(c.DefaultQuery("page", "1"), 10, 64)
-	f.require(err == nil && page >= 1 && page <= maxPage, "page", "Halaman tidak dikenal.")
+	kind, page := f.optionalType(c.Query("type")), f.page(c)
 	if f.failed(c) {
 		return
 	}
 	rows, err := s.queries.ListPayments(c.Request.Context(), db.ListPaymentsParams{
-		Status:    db.NullPaymentStatus{PaymentStatus: db.PaymentStatus(status), Valid: status != ""},
+		Status: db.NullPaymentStatus{PaymentStatus: db.PaymentStatus(status), Valid: status != ""}, PropertyType: kind,
 		PageLimit: paymentsPerPage, PageOffset: int32((page - 1) * paymentsPerPage),
 	})
 	if err != nil {
@@ -197,7 +203,8 @@ func (s *Server) listPayments(c *gin.Context) {
 		out[i] = gin.H{
 			"id": p.ID, "method": p.Method, "status": p.Status, "paid_on": p.PaidOn.Time.Format(time.DateOnly), "created_at": p.CreatedAt.Time,
 			"reject_reason": textPtr(p.RejectReason), "receipt_number": textPtr(p.ReceiptNumber), "has_proof": p.HasProof,
-			"period": p.Period.Time.Format("2006-01"), "amount": p.Amount, "tenant_name": p.TenantName, "tenant_phone": p.TenantPhone,
+			"note": p.Note, "invoice_id": p.InvoiceID, "period": p.Period.Time.Format("2006-01"), "description": p.Description,
+			"amount": p.Amount, "invoice_amount": p.InvoiceAmount, "remaining": p.Remaining, "tenant_name": p.TenantName, "tenant_phone": p.TenantPhone,
 			"unit_name": p.UnitName, "property_name": p.PropertyName,
 		}
 	}
@@ -209,7 +216,31 @@ func (s *Server) acceptPayment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	n, err := s.queries.AcceptPayment(c.Request.Context(), db.AcceptPaymentParams{ID: id, OwnerID: currentUser(c).ID})
+	var in struct {
+		// Kosong berarti sama dengan jumlah yang diisi penyewa.
+		Amount *int64 `json:"amount"`
+		Note   string `json:"note"`
+	}
+	if !decodeJSON(c, &in) {
+		return
+	}
+	f := checker{}
+	params := db.AcceptPaymentParams{ID: id, OwnerID: currentUser(c).ID, Note: f.text("note", in.Note, false, 300)}
+	if in.Amount != nil {
+		f.amount("amount", *in.Amount)
+		params.Amount = pgtype.Int8{Int64: *in.Amount, Valid: true}
+	}
+	if f.failed(c) {
+		return
+	}
+	ctx := c.Request.Context()
+	n, err := s.queries.AcceptPayment(ctx, params)
+	if violates(err, "payments_fit_invoice") {
+		if p, err := s.queries.GetPayment(ctx, id); err == nil {
+			s.explainOverpayment(c, p.InvoiceID)
+			return
+		}
+	}
 	s.finishReview(c, id, "accept", n, err)
 }
 

@@ -25,6 +25,7 @@ type adminUnitJSON struct {
 	ID               int64            `json:"id"`
 	Slug             string           `json:"slug"`
 	Name             string           `json:"name"`
+	Category         string           `json:"category"`
 	Description      string           `json:"description"`
 	MonthlyPrice     int64            `json:"monthly_price"`
 	SizeM2           *int32           `json:"size_m2"`
@@ -149,7 +150,7 @@ func (s *Server) getProperty(c *gin.Context) {
 	}
 	for i, u := range units {
 		out.Units[i] = adminUnitJSON{
-			ID: u.ID, Slug: u.Slug, Name: u.Name, Description: u.Description, MonthlyPrice: u.MonthlyPrice, SizeM2: int4Ptr(u.SizeM2),
+			ID: u.ID, Slug: u.Slug, Name: u.Name, Category: u.Category, Description: u.Description, MonthlyPrice: u.MonthlyPrice, SizeM2: int4Ptr(u.SizeM2),
 			Status: u.Status, UnderMaintenance: u.UnderMaintenance, Facilities: facilitiesOf(u.FacilitySlugs, u.FacilityNames),
 			Photos: append([]adminPhotoJSON{}, unitPhotos[u.ID]...),
 		}
@@ -236,6 +237,7 @@ func (s *Server) deleteProperty(c *gin.Context) {
 
 type unitInput struct {
 	Name             string   `json:"name"`
+	Category         string   `json:"category"`
 	Description      string   `json:"description"`
 	MonthlyPrice     int64    `json:"monthly_price"`
 	SizeM2           *int32   `json:"size_m2"`
@@ -250,6 +252,7 @@ func (s *Server) readUnit(c *gin.Context) (in unitInput, ok bool) {
 	}
 	f := checker{}
 	in.Name = f.text("name", in.Name, true, 60)
+	in.Category = f.text("category", in.Category, false, 40)
 	in.Description = f.text("description", in.Description, false, 2000)
 	f.require(in.MonthlyPrice >= 1 && in.MonthlyPrice <= maxPrice, "monthly_price", "Isi harga antara Rp1 dan Rp1 miliar.")
 	f.require(in.SizeM2 == nil || *in.SizeM2 >= 1 && *in.SizeM2 <= 10_000, "size_m2", "Isi luas antara 1 dan 10.000 m².")
@@ -289,7 +292,7 @@ func (s *Server) createUnit(c *gin.Context) {
 	}
 	id, err := withUniqueSlug(property.Slug+"-"+slugify(in.Name), "units_slug_key", func(slug string) (int64, error) {
 		return s.queries.CreateUnit(ctx, db.CreateUnitParams{
-			PropertyID: propertyID, Slug: slug, Name: in.Name, Description: in.Description, MonthlyPrice: in.MonthlyPrice,
+			PropertyID: propertyID, Slug: slug, Name: in.Name, Category: in.Category, Description: in.Description, MonthlyPrice: in.MonthlyPrice,
 			SizeM2: toInt4(in.SizeM2), UnderMaintenance: in.UnderMaintenance, Facilities: in.Facilities,
 		})
 	})
@@ -310,7 +313,7 @@ func (s *Server) updateUnit(c *gin.Context) {
 		return
 	}
 	_, err := s.queries.UpdateUnit(c.Request.Context(), db.UpdateUnitParams{
-		ID: id, Name: in.Name, Description: in.Description, MonthlyPrice: in.MonthlyPrice,
+		ID: id, Name: in.Name, Category: in.Category, Description: in.Description, MonthlyPrice: in.MonthlyPrice,
 		SizeM2: toInt4(in.SizeM2), UnderMaintenance: in.UnderMaintenance, Facilities: in.Facilities,
 	})
 	if s.unitSaveFailed(c, err) {

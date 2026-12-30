@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -52,10 +53,16 @@ type tenantInput struct {
 func (in *tenantInput) check() checker {
 	f := checker{}
 	in.Name = f.text("name", in.Name, true, 100)
-	in.Phone = f.phone("phone", in.Phone)
-	email, ok := parseEmail(in.Email)
-	f.require(ok, "email", "Isi dengan alamat email yang lengkap.")
-	in.Email = email
+	// Nomor dan email boleh kosong. Tanpa email, penyewa hanya dicatat pemilik dan
+	// tidak punya akun untuk masuk.
+	if in.Phone = strings.TrimSpace(in.Phone); in.Phone != "" {
+		in.Phone = f.phone("phone", in.Phone)
+	}
+	if in.Email = strings.TrimSpace(in.Email); in.Email != "" {
+		email, ok := parseEmail(in.Email)
+		f.require(ok, "email", "Isi dengan alamat email yang lengkap, atau kosongkan.")
+		in.Email = email
+	}
 	return f
 }
 
@@ -79,7 +86,11 @@ func (s *Server) createTenant(c *gin.Context) {
 		return
 	}
 	s.logActivity(c, "create", "tenant", user.ID, in.Name)
-	respondData(c, http.StatusCreated, gin.H{"id": user.ID, "temporary_password": password})
+	out := gin.H{"id": user.ID, "temporary_password": nil}
+	if in.Email != "" {
+		out["temporary_password"] = password
+	}
+	respondData(c, http.StatusCreated, out)
 }
 
 func (s *Server) emailTaken(c *gin.Context, err error) bool {
@@ -133,7 +144,7 @@ func (s *Server) getTenant(c *gin.Context) {
 	respondData(c, http.StatusOK, gin.H{
 		"id": tenant.ID, "name": tenant.Name, "email": tenant.Email, "phone": tenant.Phone, "is_active": tenant.IsActive,
 		// Selama password awal belum diganti, penyewa berarti belum pernah masuk.
-		"has_logged_in": !tenant.MustChangePassword, "leases": leases,
+		"has_logged_in": tenant.Email != "" && !tenant.MustChangePassword, "leases": leases,
 	})
 }
 
@@ -164,6 +175,10 @@ func (s *Server) updateTenant(c *gin.Context) {
 func (s *Server) resetTenantPassword(c *gin.Context) {
 	tenant, ok := s.findTenant(c)
 	if !ok {
+		return
+	}
+	if tenant.Email == "" {
+		respondError(c, http.StatusConflict, "no_account", "Penyewa ini belum punya akun. Isi emailnya dulu.")
 		return
 	}
 	password := auth.TemporaryPassword()

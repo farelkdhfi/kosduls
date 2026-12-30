@@ -156,10 +156,11 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 const getSessionUser = `-- name: GetSessionUser :one
 SELECT u.id, u.role, u.name, u.email, u.phone, u.password_hash, u.must_change_password, u.is_active, u.created_at, u.updated_at FROM sessions s
 JOIN users u ON u.id = s.user_id
-WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active
+WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active AND u.email <> ''
 `
 
-// Akun yang dinonaktifkan langsung kehilangan akses, walau sesinya masih ada.
+// Akun yang dinonaktifkan atau dihapus emailnya langsung kehilangan akses, walau
+// sesinya masih ada.
 func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (User, error) {
 	row := q.db.QueryRow(ctx, getSessionUser, tokenHash)
 	var i User

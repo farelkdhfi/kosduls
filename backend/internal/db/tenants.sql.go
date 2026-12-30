@@ -12,21 +12,22 @@ import (
 )
 
 const createLease = `-- name: CreateLease :one
-INSERT INTO leases (unit_id, tenant_id, start_date, monthly_rent, deposit, due_day)
-SELECT u.id, t.id, $1::date, $2::bigint, $3::bigint, $4::smallint
+INSERT INTO leases (unit_id, tenant_id, start_date, monthly_rent, deposit, due_day, billing_start)
+SELECT u.id, t.id, $1::date, $2::bigint, $3::bigint, $4::smallint, $5::date
 FROM units u, users t
-WHERE u.id = $5 AND NOT u.under_maintenance
-  AND t.id = $6 AND t.role = 'tenant' AND t.is_active
+WHERE u.id = $6 AND NOT u.under_maintenance
+  AND t.id = $7 AND t.role = 'tenant' AND t.is_active
 RETURNING id
 `
 
 type CreateLeaseParams struct {
-	StartDate   pgtype.Date `json:"start_date"`
-	MonthlyRent int64       `json:"monthly_rent"`
-	Deposit     int64       `json:"deposit"`
-	DueDay      int16       `json:"due_day"`
-	UnitID      int64       `json:"unit_id"`
-	TenantID    int64       `json:"tenant_id"`
+	StartDate    pgtype.Date `json:"start_date"`
+	MonthlyRent  int64       `json:"monthly_rent"`
+	Deposit      int64       `json:"deposit"`
+	DueDay       int16       `json:"due_day"`
+	BillingStart pgtype.Date `json:"billing_start"`
+	UnitID       int64       `json:"unit_id"`
+	TenantID     int64       `json:"tenant_id"`
 }
 
 // Tidak ada baris yang kembali kalau akunnya bukan penyewa aktif, atau
@@ -37,6 +38,7 @@ func (q *Queries) CreateLease(ctx context.Context, arg CreateLeaseParams) (int64
 		arg.MonthlyRent,
 		arg.Deposit,
 		arg.DueDay,
+		arg.BillingStart,
 		arg.UnitID,
 		arg.TenantID,
 	)
@@ -64,7 +66,7 @@ func (q *Queries) EndLease(ctx context.Context, arg EndLeaseParams) (int64, erro
 }
 
 const getLease = `-- name: GetLease :one
-SELECT id, unit_id, tenant_id, start_date, end_date, monthly_rent, deposit, due_day, is_active, created_at, updated_at FROM leases WHERE id = $1
+SELECT id, unit_id, tenant_id, start_date, end_date, monthly_rent, deposit, due_day, is_active, created_at, updated_at, billing_start FROM leases WHERE id = $1
 `
 
 func (q *Queries) GetLease(ctx context.Context, id int64) (Lease, error) {
@@ -82,6 +84,7 @@ func (q *Queries) GetLease(ctx context.Context, id int64) (Lease, error) {
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BillingStart,
 	)
 	return i, err
 }
@@ -254,23 +257,32 @@ func (q *Queries) ListTenants(ctx context.Context) ([]ListTenantsRow, error) {
 }
 
 const updateLease = `-- name: UpdateLease :execrows
-UPDATE leases SET monthly_rent = $2, deposit = $3, due_day = $4, updated_at = now()
-WHERE id = $1 AND is_active
+UPDATE leases
+SET billing_start = CASE
+        WHEN monthly_rent = 0 AND $1::bigint > 0
+        THEN greatest(billing_start, date_trunc('month', $2::date::timestamp)::date)
+        ELSE billing_start
+    END,
+    monthly_rent = $1::bigint, deposit = $3::bigint, due_day = $4::smallint, updated_at = now()
+WHERE id = $5 AND is_active
 `
 
 type UpdateLeaseParams struct {
-	ID          int64 `json:"id"`
-	MonthlyRent int64 `json:"monthly_rent"`
-	Deposit     int64 `json:"deposit"`
-	DueDay      int16 `json:"due_day"`
+	MonthlyRent int64       `json:"monthly_rent"`
+	Today       pgtype.Date `json:"today"`
+	Deposit     int64       `json:"deposit"`
+	DueDay      int16       `json:"due_day"`
+	ID          int64       `json:"id"`
 }
 
+// Penghuni gratis yang mulai membayar ditagih sejak bulan ini, bukan sejak ia masuk.
 func (q *Queries) UpdateLease(ctx context.Context, arg UpdateLeaseParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateLease,
-		arg.ID,
 		arg.MonthlyRent,
+		arg.Today,
 		arg.Deposit,
 		arg.DueDay,
+		arg.ID,
 	)
 	if err != nil {
 		return 0, err

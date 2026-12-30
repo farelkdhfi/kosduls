@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -33,12 +34,13 @@ func (f checker) page(c *gin.Context) int64 {
 
 func (s *Server) listExpenses(c *gin.Context) {
 	f := checker{}
-	month, page := f.month("month", c.Query("month")), f.page(c)
+	month, page, segment := f.month("month", c.Query("month")), f.page(c), c.Query("type")
+	f.require(slices.Contains([]string{"", "kos", "kontrakan", "umum"}, segment), "type", "Pilih kos, kontrakan, atau umum.")
 	if f.failed(c) {
 		return
 	}
 	rows, err := s.queries.ListExpenses(c.Request.Context(), db.ListExpensesParams{
-		Month: month, PageLimit: rowsPerPage, PageOffset: int32((page - 1) * rowsPerPage),
+		Month: month, Segment: pgtype.Text{String: segment, Valid: segment != ""}, PageLimit: rowsPerPage, PageOffset: int32((page - 1) * rowsPerPage),
 	})
 	if err != nil {
 		s.internalError(c, "ambil pengeluaran", err)
@@ -77,7 +79,7 @@ func readExpense(c *gin.Context) (db.CreateExpenseParams, bool) {
 		Category: f.text("category", in.Category, true, 50), Description: f.text("description", in.Description, false, 300), Amount: in.Amount,
 		SpentOn: f.date("spent_on", in.SpentOn, today().AddDate(-5, 0, 0), today(), "Pilih tanggal dalam lima tahun terakhir."),
 	}
-	f.require(in.Amount >= 1 && in.Amount <= maxPrice, "amount", "Isi jumlah antara Rp1 dan Rp1 miliar.")
+	f.amount("amount", in.Amount)
 	if in.PropertyID != nil {
 		out.PropertyID = pgtype.Int8{Int64: *in.PropertyID, Valid: true}
 	}

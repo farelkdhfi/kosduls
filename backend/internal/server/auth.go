@@ -23,7 +23,7 @@ const (
 
 	// Batas percobaan yang gagal dalam 15 menit. Pasangan email dan IP dibatasi
 	// paling ketat. Batas per email dibuat longgar supaya orang iseng tidak
-	// gampang mengunci akun pemilik dari komputer lain.
+	// mudah mengunci akun pemilik dari komputer lain.
 	attemptWindow     = 15 * time.Minute
 	maxPerEmailAndIP  = 5
 	maxPerIP          = 20
@@ -308,7 +308,7 @@ func (s *Server) proxyOnly() gin.HandlerFunc {
 	}
 }
 
-// clientIP hanya percaya alamat IP dari worker kita, yang dibuktikan dengan
+// clientIP hanya percaya alamat IP dari worker Cloudflare, yang dibuktikan dengan
 // rahasia bersama. Selain itu, dipakai alamat koneksi langsungnya.
 func (s *Server) clientIP(c *gin.Context) netip.Addr {
 	raw := c.RemoteIP()

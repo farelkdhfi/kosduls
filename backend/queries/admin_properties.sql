@@ -30,15 +30,27 @@ WHERE id = $1;
 DELETE FROM properties WHERE id = $1;
 
 -- name: ListPropertyUnits :many
-SELECT id, slug, name, description, monthly_price, size_m2, status, under_maintenance, facility_slugs, facility_names
+SELECT id, slug, name, category, description, monthly_price, size_m2, status, under_maintenance, facility_slugs, facility_names
 FROM unit_catalog
 WHERE property_id = $1
 ORDER BY name, id;
 
+-- name: ListUnitsOverview :many
+-- Semua unit beserta penghuninya. Tunggakan hanya memuat tagihan yang sudah lewat
+-- jatuh tempo.
+SELECT
+    c.id, c.name, c.category, c.monthly_price, c.status, c.is_published, c.property_id, c.property_name, c.property_type,
+    l.id AS lease_id, l.monthly_rent, l.due_day, l.start_date, t.id AS tenant_id, t.name AS tenant_name, t.phone AS tenant_phone,
+    coalesce((SELECT sum(o.remaining) FROM invoice_overview o WHERE o.lease_id = l.id AND o.status = 'telat'), 0)::bigint AS arrears
+FROM unit_catalog c
+LEFT JOIN leases l ON l.unit_id = c.id AND l.is_active
+LEFT JOIN users t ON t.id = l.tenant_id
+ORDER BY c.property_type, c.property_name, c.name, c.id;
+
 -- name: CreateUnit :one
 WITH unit AS (
-    INSERT INTO units (property_id, slug, name, description, monthly_price, size_m2, under_maintenance)
-    VALUES (sqlc.arg('property_id'), sqlc.arg('slug'), sqlc.arg('name'), sqlc.arg('description'),
+    INSERT INTO units (property_id, slug, name, category, description, monthly_price, size_m2, under_maintenance)
+    VALUES (sqlc.arg('property_id'), sqlc.arg('slug'), sqlc.arg('name'), sqlc.arg('category'), sqlc.arg('description'),
             sqlc.arg('monthly_price'), sqlc.arg('size_m2'), sqlc.arg('under_maintenance'))
     RETURNING id
 ), added AS (
@@ -50,7 +62,7 @@ SELECT id FROM unit;
 -- name: UpdateUnit :one
 WITH unit AS (
     UPDATE units
-    SET name = sqlc.arg('name'), description = sqlc.arg('description'), monthly_price = sqlc.arg('monthly_price'),
+    SET name = sqlc.arg('name'), category = sqlc.arg('category'), description = sqlc.arg('description'), monthly_price = sqlc.arg('monthly_price'),
         size_m2 = sqlc.arg('size_m2'), under_maintenance = sqlc.arg('under_maintenance'), updated_at = now()
     WHERE units.id = sqlc.arg('id')
     RETURNING units.id

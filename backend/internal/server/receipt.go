@@ -18,6 +18,14 @@ func longDate(t time.Time) string {
 	return fmt.Sprintf("%d %s %d", t.Day(), monthNames[t.Month()-1], t.Year())
 }
 
+// invoiceTitle menamai tagihan. Tagihan sewa bulanan tidak punya keterangan.
+func invoiceTitle(description string, period time.Time) string {
+	if description != "" {
+		return description
+	}
+	return fmt.Sprintf("Sewa %s %d", monthNames[period.Month()-1], period.Year())
+}
+
 func rupiah(amount int64) string {
 	digits := strconv.FormatInt(amount, 10)
 	for i := len(digits) - 3; i > 0; i -= 3 {
@@ -46,14 +54,23 @@ func receiptPDF(p db.GetPaymentRow) ([]byte, error) {
 	doc.Line(16, 33, width-16, 33)
 	doc.SetY(38)
 
+	remaining := "Lunas"
+	if p.RemainingAfter > 0 {
+		remaining = rupiah(p.RemainingAfter)
+	}
 	method := map[db.PaymentMethod]string{db.PaymentMethodTransfer: "Transfer", db.PaymentMethodTunai: "Tunai"}[p.Method]
 	for _, row := range [][2]string{
 		{"Sudah diterima dari", p.TenantName},
-		{"Untuk", fmt.Sprintf("Sewa %s, %s, bulan %s %d", p.UnitName, p.PropertyName, monthNames[p.Period.Time.Month()-1], p.Period.Time.Year())},
+		{"Untuk", invoiceTitle(p.Description, p.Period.Time) + ", " + p.UnitName + ", " + p.PropertyName},
 		{"Tanggal bayar", longDate(p.PaidOn.Time)},
 		{"Cara bayar", method},
 		{"Terbilang", inWords(p.Amount) + " rupiah"},
+		{"Sisa tagihan", remaining},
+		{"Catatan", p.Note},
 	} {
+		if row[1] == "" {
+			continue
+		}
 		doc.SetTextColor(91, 97, 107)
 		doc.CellFormat(42, 7, row[0], "", 0, "L", false, 0, "")
 		doc.SetTextColor(22, 24, 29)

@@ -52,14 +52,16 @@ SELECT e.id, e.property_id, coalesce(p.name, '')::text AS property_name, e.categ
        count(*) OVER () AS total, (sum(e.amount) OVER ())::bigint AS total_amount
 FROM expenses e
 LEFT JOIN properties p ON p.id = e.property_id
-WHERE $1::date IS NULL
-   OR (e.spent_on >= $1 AND e.spent_on < $1 + interval '1 month')
+WHERE ($1::date IS NULL
+       OR (e.spent_on >= $1 AND e.spent_on < $1 + interval '1 month'))
+  AND ($2::text IS NULL OR coalesce(p.type::text, 'umum') = $2)
 ORDER BY e.spent_on DESC, e.id DESC
-LIMIT $2 OFFSET $3
+LIMIT $3 OFFSET $4
 `
 
 type ListExpensesParams struct {
 	Month      pgtype.Date `json:"month"`
+	Segment    pgtype.Text `json:"segment"`
 	PageLimit  int32       `json:"page_limit"`
 	PageOffset int32       `json:"page_offset"`
 }
@@ -77,7 +79,12 @@ type ListExpensesRow struct {
 }
 
 func (q *Queries) ListExpenses(ctx context.Context, arg ListExpensesParams) ([]ListExpensesRow, error) {
-	rows, err := q.db.Query(ctx, listExpenses, arg.Month, arg.PageLimit, arg.PageOffset)
+	rows, err := q.db.Query(ctx, listExpenses,
+		arg.Month,
+		arg.Segment,
+		arg.PageLimit,
+		arg.PageOffset,
+	)
 	if err != nil {
 		return nil, err
 	}
