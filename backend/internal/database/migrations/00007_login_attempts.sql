@@ -1,6 +1,6 @@
 -- +goose Up
 -- Percobaan login yang gagal. Disimpan di database, bukan di memori, karena
--- Cloud Run bisa menjalankan beberapa instance dan memorinya tidak dibagi.
+-- hitungan di memori hilang setiap kali server dimulai ulang.
 CREATE TABLE login_attempts (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email      TEXT        NOT NULL,
