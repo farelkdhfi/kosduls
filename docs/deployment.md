@@ -1,21 +1,21 @@
-# Panduan rilis
+# Deployment dan operasional
 
 | Bagian | Tempat | Alamat |
 |---|---|---|
 | Website | Cloudflare Workers | https://kosduls.sewakos.workers.dev |
 | Backend | Railway, Singapore | https://kosduls-api-production.up.railway.app |
-| Database | Neon, Singapore | Project khusus produksi, terpisah dari database percobaan |
+| Database | Neon, Singapore | Project produksi terpisah dari database development |
 | Foto | Cloudinary | |
 
-Jangan pernah menulis password, alamat database, atau `PROXY_SECRET` di kode, commit, atau chat. Simpan di pengelola password.
+Password, alamat database, dan `PROXY_SECRET` hanya disimpan di pengelola password dan di pengaturan masing-masing layanan, tidak pernah di repo.
 
-## Rilis pertama
+## Pemasangan awal
 
 ### 1. Database produksi
 
-1. Di Neon, buat project baru `kosduls-produksi` di region Singapore. Jangan memakai database percobaan, karena isinya data contoh.
+1. Di Neon, buat project baru `kosduls-produksi` di region Singapore. Database development berisi data contoh, jadi tidak dipakai bersama.
 2. Klik **Connect** dan salin dua alamat: dengan **Connection pooling** menyala, dan dengan pooling mati.
-3. Buka PowerShell baru di folder `backend`. Tempel alamatnya saat diminta.
+3. Dari PowerShell baru di folder `backend`:
 
 ```
 $env:MIGRATION_DATABASE_URL = Read-Host "Alamat TANPA pooling"
@@ -24,9 +24,9 @@ go run ./cmd/migrate up
 go run ./cmd/user create-owner
 ```
 
-4. **Tutup jendela PowerShell itu.** Selama masih terbuka, semua perintah di dalamnya mengubah database produksi.
+4. Tutup jendela PowerShell itu setelah selesai, karena semua perintah di dalamnya masih mengarah ke database produksi.
 
-Jangan menjalankan `go run ./cmd/seed`. Perintah itu mengisi data contoh.
+`cmd/seed` hanya untuk development, karena mengisi data contoh.
 
 ### 2. Website
 
@@ -53,7 +53,7 @@ npx wrangler secret put PROXY_SECRET
 
 ### 3. Backend
 
-1. Masuk ke Railway dengan GitHub, klik **New Project > Deploy from GitHub repo**, lalu pilih `kosduls`. Deploy pertama gagal karena belum diatur. Itu normal.
+1. Masuk ke Railway dengan GitHub, klik **New Project > Deploy from GitHub repo**, lalu pilih `kosduls`. Deploy pertama gagal sampai pengaturan di bawah ini diisi.
 2. Di **Settings**:
 
 | Pengaturan | Isi |
@@ -84,11 +84,11 @@ npx wrangler secret put PROXY_SECRET
 - [ ] `https://kosduls-api-production.up.railway.app/api/v1/units` menjawab `direct_access`. Artinya API tidak bisa dipakai tanpa lewat website
 - [ ] Beranda dan halaman cari tampil tanpa pesan error
 - [ ] Pemilik bisa masuk dan mengunggah foto kamar
-- [ ] Daftar percobaan dari HP di `docs/tahap-9.md`
+- [ ] Alur sewa, tagihan, bukti bayar, kwitansi, dan keluhan sudah dicoba dari HP
 
-## Memperbarui website
+## Merilis versi baru
 
-1. Kalau ada migrasi baru, jalankan dulu ke database produksi seperti di rilis pertama. Migrasi harus tetap cocok dengan kode versi lama, karena kode lama masih berjalan sampai versi baru siap.
+1. Kalau ada migrasi baru, jalankan dulu ke database produksi seperti di pemasangan awal. Migrasi harus tetap cocok dengan kode versi lama, karena kode lama masih berjalan sampai versi baru siap.
 2. Gabungkan pull request ke `main`. Railway memasang backend baru sendiri setelah tes lolos.
 3. Untuk frontend, jalankan `npm run deploy` dari `main` yang terbaru.
 
@@ -96,35 +96,32 @@ npx wrangler secret put PROXY_SECRET
 
 ## Cadangan database
 
-Neon gratis hanya bisa mundur sampai 6 jam ke belakang. Karena itu, buat cadangan sendiri minimal seminggu sekali dan sebelum setiap migrasi. Pasang PostgreSQL command line tools dengan versi yang sama atau lebih baru dari database, lalu:
+Riwayat pemulihan Neon terbatas 6 jam di paket gratis, jadi cadangan dibuat minimal seminggu sekali dan sebelum setiap migrasi. Pasang PostgreSQL command line tools dengan versi yang sama atau lebih baru dari database, lalu:
 
 ```
 $url = Read-Host "Alamat produksi TANPA pooling"
 pg_dump -Fc -d $url -f "kosduls-$(Get-Date -Format yyyy-MM-dd).dump"
 ```
 
-Simpan hasilnya di tempat privat, karena isinya data penyewa. Repo ini publik, jadi jangan di-commit. File `.dump` sudah masuk `.gitignore`.
-
-Coba pulihkan ke database Neon yang kosong sesekali. Cadangan yang belum pernah dicoba belum tentu bisa dipakai:
+Hasilnya berisi data penyewa, jadi disimpan di tempat privat. File `.dump` sudah masuk `.gitignore`. Pemulihannya diuji berkala ke database kosong:
 
 ```
 pg_restore --no-owner -d $url_database_kosong "kosduls-2027-01-05.dump"
 ```
 
-## Kalau ada masalah
+## Penanganan masalah
 
 | Gejala | Yang dicek |
 |---|---|
-| "Server sedang dinyalakan" | Normal di paket gratis, setelah beberapa menit tanpa pengunjung |
+| "Server sedang dinyalakan" | Server gratis tidur saat tidak ada pengunjung, lalu menyala lagi saat dibuka |
 | Railway menulis "Railpack failed to prepare the build" | Root Directory belum tersimpan |
-| Semua data gagal dimuat sejak akhir Januari 2027 | Masa percobaan Railway habis, lihat bagian terakhir |
 | Semua data gagal dimuat, API menjawab `direct_access` | `PROXY_SECRET` di worker dan Railway berbeda |
 | Tidak bisa masuk, API menjawab `cross_site_request` | `PUBLIC_ORIGIN` di Railway tidak sama dengan alamat website |
 | Railway gagal menyala | Buka **Deploy Logs**. Pengaturan yang kurang disebutkan namanya |
 | Pemilik lupa password | `go run ./cmd/user reset-password` dengan alamat database produksi |
 
-## Batas paket gratis
+## Kapasitas layanan
 
-- **Railway:** masa percobaan 30 hari dengan kredit $5, mulai 30 Desember 2026. Setelah itu server berhenti sampai kita memilih paket Free dan deploy ulang. Paket Free memberi kredit $5 per bulan, tapi servernya tidur saat sepi dan region-nya ditentukan Railway. Kalau region-nya jauh dari Singapore, website jadi lebih lambat. Kalau penyewa sudah bergantung pada website ini, pindah ke paket berbayar.
-- **Neon:** database juga tidur setelah 5 menit, tapi bangunnya cepat.
-- **workers.dev:** cocok untuk mulai. Kalau nanti membeli domain, pasang di worker, lalu ganti `PUBLIC_ORIGIN` di Railway.
+- **Railway:** di paket Free, server tidur saat sepi dan region ditentukan Railway. Paket berbayar menjaga server tetap menyala di Singapore.
+- **Neon:** compute berhenti setelah 5 menit tanpa permintaan, dan menyala lagi otomatis.
+- **Domain:** untuk memakai domain sendiri, pasang di worker, lalu sesuaikan `PUBLIC_ORIGIN` di Railway.

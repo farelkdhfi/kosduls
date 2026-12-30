@@ -1,70 +1,114 @@
 # Kosduls
 
-Website untuk mencari, menyewa, dan mengelola kos serta kontrakan.
+Aplikasi web untuk memasarkan dan mengelola kos serta kontrakan. Calon penyewa mencari unit dan mengajukan survei. Pemilik mengurus unit, penyewa, tagihan, pembayaran, dan laporan keuangan. Penyewa melihat tagihan, mengirim bukti bayar, dan melaporkan kerusakan.
 
 **Website:** https://kosduls.sewakos.workers.dev
 
-| Bagian | Teknologi | Tempat jalan |
-|---|---|---|
-| `backend/` | Go, Gin, pgx, sqlc, goose | Railway |
-| `frontend/` | React, TypeScript, Vite, Tailwind CSS | Cloudflare Workers |
-| Database | PostgreSQL | Neon |
-| Foto | Cloudinary | Cloudinary |
+![Laporan keuangan dengan kontrakan dan kos bersebelahan](docs/images/laporan.png)
 
-Daftar endpoint ada di [docs/api.md](docs/api.md).
+## Fitur
 
-## Menjalankan di komputer sendiri
+**Pengunjung**
 
-Butuh Go (versi di `backend/go.mod`), Node.js 22, dan satu database Neon.
+- Pencarian dengan saringan harga, fasilitas, dan ketersediaan, dalam bentuk daftar atau peta
+- Detail unit dengan galeri foto, peraturan, dan lokasi
+- Pengajuan survei atau booking tanpa membuat akun
 
-**Backend**
+**Pemilik**
 
-1. Masuk ke folder `backend`, salin `.env.example` menjadi `.env`, lalu isi alamat database dari Neon dan kunci dari Cloudinary. Tanpa Cloudinary aplikasi tetap jalan, tapi foto tidak bisa diunggah.
-2. `go run ./cmd/migrate up`
-3. `go run ./cmd/seed` (sekali saja, untuk mengisi data contoh)
-4. `go run ./cmd/api`
-5. Buka http://localhost:8080/api/v1/health/ready
+- Data unit dalam satu tabel: harga, jenis unit, status, penyewa, jatuh tempo, dan tunggakan
+- Tagihan sewa otomatis, ditambah tagihan lain yang dibuat sendiri
+- Pembayaran penuh atau sebagian, transfer atau tunai, dengan kwitansi PDF
+- Jatuh tempo berbeda untuk tiap penyewa, penghuni gratis, dan penyewa yang dicatat tanpa akun
+- Laporan per bulan, per tahun, atau periode bebas. Kos dan kontrakan bisa dipisah atau digabung, lalu diunduh sebagai Excel atau dicetak
+- Pengeluaran, keluhan, permintaan survei, dan riwayat aktivitas
 
-**Frontend** (di terminal lain)
+**Penyewa**
 
-1. Masuk ke folder `frontend`, lalu `npm install`
-2. `npm run dev`
-3. Buka http://localhost:5173
+- Tagihan, sisa pembayaran, dan kwitansi
+- Pengiriman bukti transfer langsung dari HP
+- Laporan kerusakan dengan foto dan balasan pemilik
 
-## Akun
+![Data unit](docs/images/data-unit.png)
 
-Tidak ada halaman pendaftaran. Akun dibuat dari terminal, di folder `backend`:
+## Arsitektur
 
-- `go run ./cmd/user create-owner` membuat akun pemilik
-- `go run ./cmd/user create-tenant` membuat akun penyewa untuk percobaan. Sehari-hari, pemilik menambah penyewa lewat website
-- `go run ./cmd/user reset-password` mengganti password yang lupa dan mengeluarkan semua perangkat
+```mermaid
+flowchart LR
+    B[Browser] --> W[Cloudflare Workers<br/>React dan proxy API]
+    W -->|/api/*| A[Railway<br/>Go dan Gin]
+    A --> D[(Neon<br/>PostgreSQL)]
+    A --> C[Cloudinary<br/>foto]
+```
 
-## Tes
-
-- Backend: `go test ./...`. Tes database hanya jalan kalau `TEST_DATABASE_URL` diisi. Tes itu menghapus isi database, jadi pakai database khusus tes. Di GitHub Actions, tes ini selalu jalan.
-- Frontend: `npm run lint`, `npm test`, `npm run build`
-
-## Mengubah database
-
-Tambah file baru di `backend/internal/database/migrations`. Jangan mengubah file migrasi yang sudah masuk `main`. Setelah mengubah `queries/`, pasang sqlc (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0`), lalu jalankan `sqlc generate` di folder `backend`.
-
-## Rilis
-
-Langkah rilis, pembaruan, dan cadangan database ada di [docs/rilis.md](docs/rilis.md). Panduan untuk pemilik kos ada di [docs/panduan-pemilik.md](docs/panduan-pemilik.md).
+| Bagian | Teknologi |
+|---|---|
+| Backend | Go, Gin, pgx, sqlc, goose |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router |
+| Database | PostgreSQL |
+| Tes | Go test dengan PostgreSQL, Vitest, Testing Library |
+| CI/CD | GitHub Actions, Railway, Cloudflare Workers |
 
 ## Keputusan teknis
 
-- **Satu domain untuk website dan API.** Worker di Cloudflare meneruskan `/api/*` ke backend. Cookie login jadi lebih sederhana dan tidak perlu CORS.
-- **Status "terisi" dan "lunas" dihitung, tidak disimpan.** Sumbernya sewa aktif dan pembayaran yang diterima, jadi tidak ada dua data yang bisa saling berbeda.
-- **Filter pencarian disimpan di alamat halaman.** Hasil pencarian bisa dibagikan, dan tombol kembali di browser tetap berfungsi.
-- **Aturan penting dijaga database.** Satu unit hanya punya satu sewa aktif, dan satu tagihan hanya punya satu pembayaran yang menunggu atau diterima, walau permintaan datang bersamaan.
-- **Sesi disimpan di database, bukan JWT.** Keluar, ganti password, dan menonaktifkan akun langsung berlaku di semua perangkat.
-- **Percobaan login dibatasi lewat database**, karena hitungan di memori hilang setiap kali server dimulai ulang.
-- **Foto dikecilkan di browser sebelum diunggah.** Unggahan lebih cepat di sinyal lemah, dan lokasi GPS di dalam foto ikut hilang.
-- **Harga dan jatuh tempo disalin ke data sewa.** Mengubah harga kamar atau pengaturan tidak mengubah sewa yang sedang berjalan.
-- **Tagihan dibuat saat halamannya dibuka, bukan lewat jadwal.** Server gratis bisa tidur saat tidak ada pengunjung, sedangkan perintah pembuatannya aman dijalankan berkali-kali.
-- **Bukti bayar dan foto keluhan tidak punya alamat publik.** Gambarnya diambil lewat backend setelah pemiliknya diperiksa.
-- **Laporan diunduh sebagai Excel, bukan CSV.** Pemisah kolom CSV tergantung pengaturan bahasa komputer, jadi sering berantakan saat dibuka.
-- **Di produksi, backend hanya menerima permintaan dari worker.** Buktinya `PROXY_SECRET`. Tanpa itu, alamat IP pengunjung tidak bisa dipercaya dan batas percobaan login bisa dilewati.
-- **Halaman pemilik dan penyewa diunduh terpisah**, jadi pencari kos tidak ikut mengunduh kodenya.
-- **Uang disimpan sebagai bilangan bulat rupiah**, supaya tidak ada selisih pembulatan.
+**Keamanan**
+
+- Website dan API berada di satu domain lewat worker, jadi cookie sesi bisa memakai `HttpOnly` dan `SameSite` tanpa CORS.
+- Sesi disimpan di database. Keluar, ganti password, dan menonaktifkan akun langsung berlaku di semua perangkat.
+- Password di-hash dengan Argon2id. Percobaan login dibatasi per email dan alamat IP.
+- Di produksi, backend hanya menerima permintaan dari worker, dibuktikan dengan `PROXY_SECRET`.
+- Bukti bayar dan foto keluhan tidak punya alamat publik. Gambarnya dikirim backend setelah hak aksesnya diperiksa.
+
+**Ketepatan data**
+
+- Aturan penting dijaga database: satu unit hanya punya satu sewa aktif, dan total pembayaran tidak bisa melebihi tagihan walau dicatat bersamaan.
+- Status "terisi", "lunas", dan "telat" dihitung dari sewa dan pembayaran, tidak disimpan, jadi tidak ada dua data yang bisa saling berbeda.
+- Harga dan jatuh tempo disalin ke data sewa. Mengubah harga unit tidak mengubah sewa yang sedang berjalan.
+- Tagihan dibuat saat datanya dibuka dengan perintah yang aman diulang, jadi tidak bergantung pada penjadwal.
+- Uang disimpan sebagai bilangan bulat rupiah, dan tanggal selalu dihitung dalam WIB.
+
+**Pengalaman pengguna**
+
+- Saringan disimpan di alamat halaman, jadi hasilnya bisa dibagikan dan tombol kembali tetap berfungsi.
+- Foto dikecilkan di browser sebelum diunggah. Unggahan lebih cepat, dan lokasi GPS di dalam foto ikut hilang.
+- Halaman pemilik dan penyewa diunduh terpisah dari halaman publik.
+
+## Menjalankan secara lokal
+
+Butuh Go (versi di `backend/go.mod`), Node.js 22, dan PostgreSQL.
+
+**Backend**
+
+```
+cd backend
+cp .env.example .env
+go run ./cmd/migrate up
+go run ./cmd/seed
+go run ./cmd/user create-owner
+go run ./cmd/api
+```
+
+Isi `.env` sebelum menjalankan migrasi. `cmd/seed` menambahkan data contoh. Tanpa Cloudinary, aplikasi tetap berjalan tapi foto tidak bisa diunggah.
+
+**Frontend**
+
+```
+cd frontend
+npm install
+npm run dev
+```
+
+Buka http://localhost:5173.
+
+## Tes
+
+- Backend: `go test ./...`. Tes yang memakai database berjalan kalau `TEST_DATABASE_URL` diisi. Isinya dihapus, jadi gunakan database khusus tes.
+- Frontend: `npm run lint`, `npm test`, `npm run build`
+
+Setelah mengubah `backend/queries`, jalankan `sqlc generate` dengan sqlc v1.32.0. Perubahan struktur database selalu ditambahkan sebagai migrasi baru di `backend/internal/database/migrations`.
+
+## Dokumentasi
+
+- [Kontrak API](docs/api.md)
+- [Panduan deployment dan operasional](docs/deployment.md)
+- [Panduan pemilik](docs/panduan-pemilik.md)

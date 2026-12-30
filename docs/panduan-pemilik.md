@@ -1,41 +1,59 @@
 # Panduan pemilik
 
-Untuk pemilik kos. Tidak perlu paham komputer.
-
 ## Pertama kali
 
-1. Buka website, tekan **Masuk**, lalu isi email dan password dari Farel.
-2. Buka **Akun** dan ganti passwordnya. Minimal 10 karakter, lebih mudah diingat kalau berupa beberapa kata.
+1. Buka website, tekan **Masuk**, lalu isi email dan password dari pengelola website.
+2. Tekan nama kamu di menu untuk membuka **Akun**, lalu ganti passwordnya. Minimal 10 karakter.
 3. Buka **Pengaturan**. Isi nomor WhatsApp, nomor rekening, aturan jatuh tempo, dan deposit.
-4. Buka **Properti**, tekan **Tambah properti**, lalu tambahkan kamar beserta fotonya. Properti baru terlihat pengunjung setelah **Tampilkan di website** dicentang.
+4. Buka **Properti**, tekan **Tambah properti**, lalu tambahkan kamar atau rumahnya beserta foto. Isi **Jenis unit** kalau mau mengelompokkannya, misalnya "Bangunan luar". Properti terlihat pengunjung setelah **Tampilkan di website** dicentang.
+
+## Memasukkan penyewa yang sudah ada
+
+1. Buka **Data unit**, lalu tekan **Isi penyewa** di unitnya.
+2. Isi namanya. Email dan nomor WhatsApp boleh kosong. Dengan email, penyewa mendapat akun. Tanpa email, penyewa cukup dicatat.
+3. Isi tanggal masuk dan jatuh temponya. Di **Mulai ditagih bulan**, pilih bulan pertama yang belum dibayar.
+4. Untuk penghuni yang tidak membayar, centang **Gratis, tidak ditagih**. Bisa diubah kapan saja.
+
+Tunggakan lama juga bisa dicatat lewat **Tagihan**, tombol **Tambah tagihan**.
 
 ## Sehari-hari
 
-Buka **Ringkasan**. Semua yang perlu ditangani tampil di sana.
+Buka **Ringkasan** untuk melihat yang perlu ditangani, dan **Data unit** untuk melihat semua unit, penyewa, jatuh tempo, dan tunggakannya.
 
-**Ada yang mengajukan survei atau booking.** Buka **Permintaan**, hubungi orangnya lewat WhatsApp, lalu ubah statusnya. Kalau jadi menyewa, pilih **Diterima**, lalu tekan **Jadikan penyewa**.
+**Permintaan survei atau booking.** Buka **Permintaan**, hubungi orangnya, lalu ubah statusnya. Kalau jadi menyewa, pilih **Diterima**, lalu tekan **Jadikan penyewa**.
 
-**Penyewa baru.** Setelah datanya disimpan, muncul password awal. Kirim ke penyewa saat itu juga, karena hanya tampil sekali. Penyewa menggantinya saat pertama masuk. Setelah itu, pilih kamar dan tanggal masuknya.
+**Password awal penyewa.** Hanya tampil sekali, jadi kirim saat itu juga. Penyewa menggantinya saat pertama masuk.
 
-**Penyewa membayar lewat transfer.** Penyewa mengunggah bukti bayar. Buka **Bukti bayar**, cocokkan dengan mutasi rekening, lalu tekan **Uang sudah masuk** atau **Tolak**. **Jangan menerima hanya dari fotonya**, karena bukti transfer bisa dipalsukan.
+**Penyewa mengirim bukti transfer.** Buka **Bukti bayar** dan cocokkan dengan mutasi rekening, karena foto bukti transfer bisa dipalsukan. Kalau benar, tekan **Uang sudah masuk**. Jumlahnya bisa dikoreksi kalau yang masuk berbeda.
 
-**Penyewa membayar tunai.** Buka **Tagihan**, cari tagihannya, lalu tekan **Catat bayar tunai**.
+**Penyewa membayar langsung atau mengirim bukti lewat WhatsApp.** Buka **Tagihan**, cari namanya, lalu tekan **Catat pembayaran**. Pilih transfer atau tunai, lalu isi jumlahnya.
 
-**Ada yang rusak.** Buka **Keluhan**, tulis balasan, lalu ubah statusnya. Penyewa bisa melihat balasannya.
+**Dibayar sebagian.** Isi jumlah yang diterima. Sisanya dihitung otomatis dan bisa dibayar kapan saja. Setiap pembayaran punya kwitansi sendiri.
 
-**Penyewa pindah.** Buka **Penyewa**, pilih namanya, lalu akhiri sewanya. Kamarnya otomatis tersedia lagi. Tagihan setelah tanggal keluar dibatalkan, tapi tunggakan tetap tercatat.
+**Salah mencatat pembayaran.** Di tagihannya, tekan **Batalkan pembayaran**. Jumlahnya kembali menjadi sisa tagihan.
 
-**Akhir bulan.** Catat biaya di **Pengeluaran**, lalu unduh Excel di **Laporan**.
+**Kerusakan.** Buka **Keluhan**, tulis balasan, lalu ubah statusnya.
 
-## Tentang tagihan
+**Penyewa pindah.** Buka halaman penyewa, lalu tekan **Akhiri sewa**. Unitnya kembali kosong. Tagihan setelah tanggal keluar dibatalkan, dan tunggakan tetap tercatat.
 
-- Tagihan dibuat sendiri setiap bulan, sebelum jatuh tempo. Jumlah harinya diatur di **Pengaturan**.
-- Mengubah harga kamar tidak mengubah sewa yang sedang berjalan. Untuk mengubahnya, buka halaman penyewa.
+## Laporan
+
+1. Catat biaya di **Pengeluaran**. Pilih propertinya, atau **Umum** kalau untuk semuanya.
+2. Buka **Laporan**, lalu pilih **Per bulan**, **Per tahun**, atau **Atur periode**.
+3. Pilih kos dan kontrakan, kos saja, atau kontrakan saja. Kalau keduanya, angkanya bisa **Dipisah per kolom** atau **Digabung**.
+4. Tekan **Unduh Excel**, atau **Cetak atau simpan PDF**.
+
+## Cara kerja tagihan
+
+- Tagihan sewa dibuat otomatis setiap bulan, beberapa hari sebelum jatuh tempo. Jumlah harinya diatur di **Pengaturan**.
+- Jatuh tempo tanggal 29 sampai 31 memakai hari terakhir di bulan yang lebih pendek.
+- Kalau jatuh tempo berbeda dari tanggal masuk, bulan pertama penyewa baru dihitung per hari.
+- Mengubah harga unit tidak mengubah sewa yang sedang berjalan. Harga sewa diubah di halaman penyewa.
 - Tidak ada denda otomatis.
 
 ## Yang perlu diingat
 
-- Kalau website lama terbuka saat pertama kali, biarkan terbuka sebentar. Servernya sedang dinyalakan.
-- Jangan membagikan password, termasuk ke penyewa.
-- Data dan foto bukti bayar milik penyewa bersifat pribadi. Jangan disebarkan.
-- Lupa password atau ada yang aneh, hubungi Farel atau Ardhi.
+- Kalau website lama terbuka, biarkan sebentar. Servernya sedang dinyalakan.
+- Jangan membagikan password.
+- Data dan foto bukti bayar milik penyewa bersifat pribadi.
+- Kalau lupa password atau ada kendala, hubungi pengelola website.
