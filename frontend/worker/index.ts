@@ -27,7 +27,7 @@ export default {
       // atau halaman error milik hosting, karena servernya belum menyala.
       if (res.headers.get('Content-Type')?.startsWith('text/html')) {
         await res.body?.cancel()
-        return fail(503, 'backend_starting', 'Server sedang dinyalakan. Coba lagi sekitar satu menit lagi.')
+        return fail(503, 'backend_starting', 'Server sedang dinyalakan. Coba lagi sebentar lagi.')
       }
       return res
     } catch {
