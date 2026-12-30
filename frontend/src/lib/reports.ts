@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useChange } from './admin'
 import { api, apiPage } from './api'
-import type { PropertyType } from './catalog'
+import { formatRupiah, type PropertyType } from './catalog'
 
 export type Figures = { billed: number; income: number; remaining: number; expenses: number }
 /** Angka satu bulan per kelompok. "umum" hanya berisi pengeluaran tanpa properti. */
@@ -25,7 +25,7 @@ export type Summary = {
   new_complaints: number
   months: ReportMonth[]
 }
-export const useSummary = () => useQuery({ queryKey: ['admin', 'summary'], queryFn: ({ signal }) => api<Summary>('/admin/summary', { signal }) })
+export const useSummary = (enabled = true) => useQuery({ queryKey: ['admin', 'summary'], queryFn: ({ signal }) => api<Summary>('/admin/summary', { signal }), enabled })
 
 export type UnitReport = { id: number; name: string; category: string; property_name: string; property_type: PropertyType; billed: number; income: number; remaining: number }
 export type Report = { months: ReportMonth[]; units: UnitReport[] }
@@ -51,7 +51,10 @@ export const useExpenses = (month: string, type: string, page: number) =>
     placeholderData: keepPreviousData,
   })
 export const useSaveExpense = (id?: number) =>
-  useChange((body: ExpenseInput) => api<unknown>(id ? `/admin/expenses/${id}` : '/admin/expenses', { method: id ? 'PUT' : 'POST', body }))
+  useChange(
+    (body: ExpenseInput) => api<unknown>(id ? `/admin/expenses/${id}` : '/admin/expenses', { method: id ? 'PUT' : 'POST', body }),
+    ({ category, amount }) => `Pengeluaran ${category} ${formatRupiah(amount)} sudah tersimpan`,
+  )
 
 export type Activity = { id: number; action: string; entity_type: string; actor_name: string; subject: string; created_at: string }
 export const useActivity = (page: number) =>

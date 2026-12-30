@@ -1,60 +1,25 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { fieldErrors } from '../lib/api'
 import { formatRupiah } from '../lib/catalog'
-import { addMonths, dueDayFrom, formatDate, formatPeriod, periodsBetween, today } from '../lib/dates'
+import { addMonths, formatDate, formatPeriod, periodsBetween, today } from '../lib/dates'
+import { firstInvoice } from '../lib/firstInvoice'
+import { laterOf, useLeaseDraft } from '../lib/leaseDraft'
 import { readNumber } from '../lib/numbers'
 import { useAvailableUnits, useEndLease, useSaveLease, useSettings, useStartLease, type AvailableUnit, type Lease, type Settings } from '../lib/tenancy'
-import { AddInvoiceDialog } from './BillingDialogs'
-import { CheckField, FormError, MoneyField, SavedNote, SelectField, SubmitButton, TextField } from './form'
+import { DialogActions, DialogButton } from './DialogButton'
+import { CheckField, FormError, MoneyField, SelectField, SubmitButton, TextField } from './form'
 
 const days = Array.from({ length: 31 }, (_, i) => i + 1)
+const shift = (period: string, months: number) => addMonths(`${period}-01`, months).slice(0, 7)
 
-export function StartLease({ tenantId, unitId }: { tenantId: number; unitId?: number }) {
-  const units = useAvailableUnits()
-  const settings = useSettings()
-  const failed = units.error ?? settings.error
-  if (failed) return <FormError error={failed} />
-  if (!units.data || !settings.data) return <p className="text-muted">Memuat...</p>
-  if (units.data.length === 0) return <p className="text-muted">Semua hunian sedang terisi atau diperbaiki.</p>
-  return <StartLeaseForm tenantId={tenantId} units={units.data} settings={settings.data} initialUnit={unitId} />
-}
+type FieldsProps = { draft: ReturnType<typeof useLeaseDraft>; units: AvailableUnit[]; settings: Settings; errors: Record<string, string> }
 
-type StartProps = { tenantId: number; units: AvailableUnit[]; settings: Settings; initialUnit?: number }
-
-function StartLeaseForm({ tenantId, units, settings, initialUnit }: StartProps) {
-  const start = useStartLease()
-  const [unit, setUnit] = useState(units.find((u) => u.id === initialUnit))
-  const [date, setDate] = useState(today())
-  const [dueDay, setDueDay] = useState(settings.default_due_day ?? dueDayFrom(date))
-  const [free, setFree] = useState(false)
-  const thisMonth = today().slice(0, 7)
-  const [chosenStart, setBillingStart] = useState(thisMonth)
-  const firstMonth = date.slice(0, 7)
-  // Sewa lama yang baru dicatat perlu tahu sejak bulan apa mulai ditagih.
-  const older = firstMonth !== '' && firstMonth < thisMonth
-  const billingStart = !older ? '' : chosenStart < firstMonth ? firstMonth : chosenStart
-  const errors = fieldErrors(start.error)
+export function LeaseFields({ draft: d, units, settings, errors }: FieldsProps) {
   const properties = [...new Set(units.map((u) => u.property_name))]
-
   return (
-    <form
-      noValidate
-      className="grid gap-6"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const form = new FormData(e.currentTarget)
-        start.mutate({
-          tenant_id: tenantId,
-          unit_id: unit?.id ?? 0,
-          start_date: date,
-          billing_start: free ? '' : billingStart,
-          monthly_rent: free ? 0 : (readNumber(form.get('monthly_rent')) ?? 0),
-          deposit: readNumber(form.get('deposit')) ?? 0,
-          due_day: dueDay,
-        })
-      }}
-    >
-      <SelectField label="Hunian" value={unit?.id ?? ''} onChange={(e) => setUnit(units.find((u) => u.id === Number(e.target.value)))} error={errors.unit_id}>
+    <>
+      <SelectField label="Kamar atau rumah" value={d.unit?.id ?? ''} onChange={(e) => d.pickUnit(Number(e.target.value))} error={errors.unit_id}>
         <option value="">Pilih yang masih kosong</option>
         {properties.map((name) => (
           <optgroup key={name} label={name}>
@@ -68,52 +33,91 @@ function StartLeaseForm({ tenantId, units, settings, initialUnit }: StartProps) 
           </optgroup>
         ))}
       </SelectField>
+      <CheckField label="Gratis, tidak ditagih" checked={d.free} onChange={(e) => d.setFree(e.target.checked)} hint="Untuk keluarga atau penjaga. Bisa diubah kapan saja." />
       <div className="grid gap-6 sm:grid-cols-2">
-        <TextField
-          label="Tanggal masuk"
-          type="date"
-          value={date}
-          max={addMonths(today(), 3)}
-          onChange={(e) => {
-            setDate(e.target.value)
-            if (settings.default_due_day === null) setDueDay(dueDayFrom(e.target.value))
-          }}
-          error={errors.start_date}
-        />
-        {!free && <DueDay value={dueDay} onChange={setDueDay} error={errors.due_day} />}
+        <TextField label="Tanggal masuk" type="date" value={d.date} max={addMonths(today(), 3)} onChange={(e) => d.pickDate(e.target.value)} error={errors.start_date} />
+        {!d.free && <DueDay value={d.dueDay} onChange={d.setDueDay} error={errors.due_day} />}
         {/* key membuat harga ikut berganti saat hunian lain dipilih. */}
-        {!free && <MoneyField key={unit?.id} label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={unit?.monthly_price} error={errors.monthly_rent} />}
+        {!d.free && (
+          <MoneyField key={d.unit?.id} label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={d.unit?.monthly_price} onChange={(e) => d.setRent(readNumber(e.target.value) ?? 0)} error={errors.monthly_rent} />
+        )}
         <MoneyField label="Deposit (Rp)" name="deposit" defaultValue={settings.default_deposit} hint="Isi 0 kalau tanpa deposit." error={errors.deposit} />
       </div>
-      {older && !free && (
+      {d.canChooseStart && (
         <SelectField
           label="Mulai ditagih bulan"
-          value={billingStart}
-          onChange={(e) => setBillingStart(e.target.value)}
-          hint="Pilih bulan lalu kalau masih ada yang belum dibayar, atau bulan depan kalau sudah lunas di muka."
+          value={d.billingStart}
+          onChange={(e) => d.setBillingStart(e.target.value)}
+          hint="Kalau bulan ini sudah lunas, pilih bulan depan. Kalau ada bulan lalu yang belum dibayar, pilih bulan itu."
           error={errors.billing_start}
         >
-          {periodsBetween(max(firstMonth, shift(thisMonth, -24)), shift(thisMonth, 12)).map((p) => (
+          {periodsBetween(laterOf(d.firstMonth, shift(d.thisMonth, -24)), shift(d.thisMonth, 12)).map((p) => (
             <option key={p} value={p}>
               {formatPeriod(p)}
             </option>
           ))}
         </SelectField>
       )}
-      <CheckField label="Gratis, tidak ditagih" checked={free} onChange={(e) => setFree(e.target.checked)} hint="Untuk keluarga atau penjaga. Bisa diubah kapan saja." />
-      {!free && !older && dueDay !== dueDayFrom(date) && !date.endsWith('-01') && (
-        <p className="rounded-control bg-surface px-4 py-3 text-sm leading-relaxed">
-          Karena jatuh temponya berbeda dari tanggal masuk, tagihan pertama dihitung per hari sampai akhir bulan. Bulan berikutnya penuh.
-        </p>
-      )}
-      <FormError error={start.error} />
-      <SubmitButton pending={start.isPending}>Mulai sewa</SubmitButton>
-    </form>
+      {!d.free && d.unit && d.date && d.rent > 0 && <FirstInvoice draft={d} />}
+    </>
   )
 }
 
-const shift = (period: string, months: number) => addMonths(`${period}-01`, months).slice(0, 7)
-const max = (a: string, b: string) => (a > b ? a : b)
+/** Akibat dari isian di atas, supaya tidak ada tagihan yang mengejutkan. */
+function FirstInvoice({ draft: d }: { draft: FieldsProps['draft'] }) {
+  const first = firstInvoice({ start: d.date, billingStart: d.billingStart, dueDay: d.dueDay, rent: d.rent })
+  const late = first.due < today()
+  return (
+    <p role="status" className={`rounded-control px-4 py-3 leading-relaxed ${late ? 'bg-danger-soft' : 'bg-sky-soft'}`}>
+      <span className="font-semibold">Tagihan pertama {formatRupiah(first.amount)}</span>, untuk {formatPeriod(first.month)}, jatuh tempo {formatDate(first.due)}.
+      {first.partial && ' Bulan pertama dihitung per hari, karena jatuh temponya berbeda dari tanggal masuk.'}
+      {late && ' Tanggalnya sudah lewat, jadi langsung tercatat telat. Kalau sudah dibayar, pilih mulai ditagih bulan berikutnya.'}
+    </p>
+  )
+}
+
+export const NoRoomLeft = () => (
+  <p className="leading-relaxed text-muted">
+    Semua kamar dan rumah sedang terisi atau diperbaiki.{' '}
+    <Link to="/admin/unit" className="rounded font-semibold text-ink underline underline-offset-4">
+      Tambah kamar atau rumah
+    </Link>
+  </p>
+)
+
+/** Untuk penyewa yang sudah tercatat. */
+export function StartLease({ tenantId, unitId }: { tenantId: number; unitId?: number }) {
+  const units = useAvailableUnits()
+  const settings = useSettings()
+  const failed = units.error ?? settings.error
+  if (failed) return <FormError error={failed} />
+  if (!units.data || !settings.data) return <p className="text-muted">Memuat...</p>
+  if (units.data.length === 0) return <NoRoomLeft />
+  return <StartLeaseForm tenantId={tenantId} units={units.data} settings={settings.data} initialUnit={unitId} />
+}
+
+type StartProps = { tenantId: number; units: AvailableUnit[]; settings: Settings; initialUnit?: number }
+
+function StartLeaseForm({ tenantId, units, settings, initialUnit }: StartProps) {
+  const start = useStartLease()
+  const draft = useLeaseDraft(units, settings, initialUnit)
+  return (
+    <form
+      noValidate
+      className="grid gap-6"
+      onSubmit={(e) => {
+        e.preventDefault()
+        start.mutate(draft.toInput(new FormData(e.currentTarget), tenantId))
+      }}
+    >
+      <LeaseFields draft={draft} units={units} settings={settings} errors={fieldErrors(start.error)} />
+      <FormError error={start.error} />
+      <SubmitButton pending={start.isPending} pendingText="Menyimpan...">
+        Mulai sewa
+      </SubmitButton>
+    </form>
+  )
+}
 
 function DueDay({ value, onChange, error }: { value: number; onChange: (day: number) => void; error?: string }) {
   return (
@@ -133,90 +137,67 @@ function DueDay({ value, onChange, error }: { value: number; onChange: (day: num
   )
 }
 
-export function ActiveLease({ lease }: { lease: Lease }) {
+export function EditLeaseDialog({ lease }: { lease: Lease }) {
+  return (
+    <DialogButton label="Ubah sewa" title={`Ubah sewa ${lease.unit_name}`}>
+      {(close) => <EditLeaseForm lease={lease} close={close} />}
+    </DialogButton>
+  )
+}
+
+function EditLeaseForm({ lease, close }: { lease: Lease; close: () => void }) {
   const save = useSaveLease(lease.id)
   const [dueDay, setDueDay] = useState(lease.due_day)
   const [free, setFree] = useState(lease.monthly_rent === 0)
   const errors = fieldErrors(save.error)
-
   return (
-    <div>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">
-            {lease.unit_name}, {lease.property_name}
-          </h2>
-          <p className="mt-1 text-muted">Sejak {formatDate(lease.start_date)}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <AddInvoiceDialog leaseId={lease.id} />
-          <EndLease lease={lease} />
-        </div>
-      </div>
-      <form
-        noValidate
-        className="mt-6 grid gap-6"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const form = new FormData(e.currentTarget)
-          save.mutate({ monthly_rent: free ? 0 : (readNumber(form.get('monthly_rent')) ?? 0), deposit: readNumber(form.get('deposit')) ?? 0, due_day: dueDay })
-        }}
-      >
-        <div className="grid gap-6 sm:grid-cols-3">
-          {!free && <MoneyField label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={lease.monthly_rent} error={errors.monthly_rent} />}
-          <MoneyField label="Deposit (Rp)" name="deposit" defaultValue={lease.deposit} error={errors.deposit} />
-          {!free && <DueDay value={dueDay} onChange={setDueDay} error={errors.due_day} />}
-        </div>
-        <CheckField label="Gratis, tidak ditagih" checked={free} onChange={(e) => setFree(e.target.checked)} hint="Tagihan yang sudah ada tidak ikut berubah. Kalau mulai membayar, ditagih sejak bulan ini." />
-        {save.isSuccess && <SavedNote>Perubahan sewa sudah disimpan. Berlaku untuk tagihan berikutnya.</SavedNote>}
-        <FormError error={save.error} />
-        <SubmitButton pending={save.isPending}>Simpan perubahan sewa</SubmitButton>
-      </form>
-    </div>
+    <form
+      noValidate
+      className="grid gap-6"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const form = new FormData(e.currentTarget)
+        save.mutate({ monthly_rent: free ? 0 : (readNumber(form.get('monthly_rent')) ?? 0), deposit: readNumber(form.get('deposit')) ?? 0, due_day: dueDay }, { onSuccess: close })
+      }}
+    >
+      <p className="leading-relaxed text-muted">Berlaku untuk tagihan berikutnya. Tagihan yang sudah ada diubah di halaman Tagihan.</p>
+      <CheckField label="Gratis, tidak ditagih" checked={free} onChange={(e) => setFree(e.target.checked)} hint="Kalau nanti mulai membayar, ditagih sejak bulan itu." />
+      {!free && <MoneyField label="Sewa per bulan (Rp)" name="monthly_rent" defaultValue={lease.monthly_rent} error={errors.monthly_rent} />}
+      {!free && <DueDay value={dueDay} onChange={setDueDay} error={errors.due_day} />}
+      <MoneyField label="Deposit (Rp)" name="deposit" defaultValue={lease.deposit} error={errors.deposit} />
+      <FormError error={save.error} />
+      <DialogActions close={close} pending={save.isPending} action="Simpan" />
+    </form>
   )
 }
 
-function EndLease({ lease }: { lease: Lease }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+export function EndLeaseDialog({ lease }: { lease: Lease }) {
+  const label = lease.start_date > today() ? 'Batalkan sewa' : 'Akhiri sewa'
+  return (
+    <DialogButton label={label} title={`${label} ${lease.unit_name}?`} look="danger">
+      {(close) => <EndLeaseForm lease={lease} action={label} close={close} />}
+    </DialogButton>
+  )
+}
+
+function EndLeaseForm({ lease, action, close }: { lease: Lease; action: string; close: () => void }) {
   const end = useEndLease(lease.id)
   const notStarted = lease.start_date > today()
-  const errors = fieldErrors(end.error)
-
   return (
-    <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className="min-h-11 rounded-control px-3 text-sm font-semibold text-danger transition-colors hover:bg-danger-soft">
-        {notStarted ? 'Batalkan sewa' : 'Akhiri sewa'}
-      </button>
-      <dialog
-        ref={dialog}
-        aria-label={`Akhiri sewa ${lease.unit_name}`}
-        className="m-auto w-[min(28rem,calc(100vw-2.5rem))] rounded-card bg-white p-6 text-ink backdrop:bg-ink/50 md:p-8"
-      >
-        <form
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault()
-            end.mutate(notStarted ? lease.start_date : String(new FormData(e.currentTarget).get('end_date')))
-          }}
-        >
-          <h2 className="text-xl font-semibold">{notStarted ? 'Batalkan sewa ini?' : 'Akhiri sewa ini?'}</h2>
-          <p className="mt-3 mb-6 leading-relaxed text-muted">
-            {lease.unit_name} langsung tampil kosong di website. Riwayatnya tetap tersimpan, tapi sewa ini tidak bisa dilanjutkan lagi.
-          </p>
-          {!notStarted && <TextField label="Tanggal keluar" name="end_date" type="date" defaultValue={today()} min={lease.start_date} max={today()} error={errors.end_date} />}
-          <div className="mt-6">
-            <FormError error={end.error} />
-          </div>
-          <div className="mt-6 flex flex-wrap justify-end gap-3">
-            <button type="button" onClick={() => dialog.current?.close()} className="min-h-11 rounded-control bg-surface px-5 text-sm font-semibold">
-              Kembali
-            </button>
-            <button type="submit" disabled={end.isPending} className="min-h-11 rounded-control bg-danger px-5 text-sm font-semibold text-white disabled:opacity-60">
-              {end.isPending ? 'Menyimpan...' : notStarted ? 'Batalkan sewa' : 'Akhiri sewa'}
-            </button>
-          </div>
-        </form>
-      </dialog>
-    </>
+    <form
+      noValidate
+      className="grid gap-6"
+      onSubmit={(e) => {
+        e.preventDefault()
+        end.mutate(notStarted ? lease.start_date : String(new FormData(e.currentTarget).get('end_date')), { onSuccess: close })
+      }}
+    >
+      <p className="leading-relaxed text-muted">
+        {lease.unit_name} langsung tampil kosong. Riwayat dan tunggakannya tetap tersimpan, tapi sewa ini tidak bisa dilanjutkan lagi.
+      </p>
+      {!notStarted && <TextField label="Tanggal keluar" name="end_date" type="date" defaultValue={today()} min={lease.start_date} max={today()} error={fieldErrors(end.error).end_date} />}
+      <FormError error={end.error} />
+      <DialogActions close={close} pending={end.isPending} action={action} danger />
+    </form>
   )
 }

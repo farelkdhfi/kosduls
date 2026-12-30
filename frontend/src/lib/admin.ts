@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 import type { Facility, OccupantPolicy, PropertyType, UnitStatus } from './catalog'
+import { showToast, type ToastInput } from './toast'
 
 export type Photo = { id: number; url: string }
 
@@ -83,31 +84,48 @@ export const useProperty = (id: string) =>
     queryFn: ({ signal }) => api<AdminProperty>(`/admin/properties/${encodeURIComponent(id)}`, { signal }),
   })
 
-/** Setelah data berubah, halaman pemilik dan katalog publik sama-sama dimuat ulang. */
-export function useChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
+type Saved<Input, Output> = string | ((input: Input, output: Output) => string | ToastInput | null)
+
+/** Setelah data berubah, pemilik diberi tahu, lalu halamannya dan katalog publik sama-sama dimuat ulang. */
+export function useChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>, saved?: Saved<Input, Output>) {
   const client = useQueryClient()
   return useMutation({
     mutationFn,
-    onSuccess: () => {
+    onSuccess: (output, input) => {
+      const message = typeof saved === 'function' ? saved(input, output) : saved
+      if (message) showToast(message)
       for (const key of ['admin', 'units', 'unit', 'site', 'tenant']) void client.invalidateQueries({ queryKey: [key] })
     },
   })
 }
 
-type Saved = { id: number }
-
 export const useSaveProperty = (id?: string) =>
-  useChange((body: PropertyInput) => api<Saved>(id ? `/admin/properties/${id}` : '/admin/properties', { method: id ? 'PUT' : 'POST', body }))
+  useChange(
+    (body: PropertyInput) => api<{ id: number }>(id ? `/admin/properties/${id}` : '/admin/properties', { method: id ? 'PUT' : 'POST', body }),
+    ({ name }) => (id ? `Perubahan ${name} sudah tersimpan` : `${name} sudah ditambahkan`),
+  )
+
+/** Menampilkan atau menyembunyikan properti tanpa membuka formulirnya. */
+export const usePublish = (p: AdminProperty) =>
+  useChange(
+    (is_published: boolean) => {
+      const { type, name, description, occupant_policy, address, city, latitude, longitude, rules } = p
+      const body: PropertyInput = { type, name, description, occupant_policy, address, city, latitude, longitude, rules, is_published }
+      return api<{ id: number }>(`/admin/properties/${p.id}`, { method: 'PUT', body })
+    },
+    (shown) => (shown ? { text: `${p.name} sekarang tampil di website`, action: { label: 'Lihat', to: '/cari' } } : `${p.name} disembunyikan dari website`),
+  )
 
 export const useSaveUnit = (propertyId: string, unitId?: string) =>
-  useChange((body: UnitInput) =>
-    api<Saved>(unitId ? `/admin/units/${unitId}` : `/admin/properties/${propertyId}/units`, { method: unitId ? 'PUT' : 'POST', body }),
+  useChange(
+    (body: UnitInput) => api<{ id: number }>(unitId ? `/admin/units/${unitId}` : `/admin/properties/${propertyId}/units`, { method: unitId ? 'PUT' : 'POST', body }),
+    ({ name }) => (unitId ? `Perubahan ${name} sudah tersimpan` : `${name} sudah ditambahkan`),
   )
 
 /** `path` misalnya `/admin/units/3`. */
-export const useRemove = () => useChange((path: string) => api<void>(path, { method: 'DELETE' }))
+export const useRemove = (saved?: string) => useChange((path: string) => api<void>(path, { method: 'DELETE' }), saved)
 
-export const useSetCover = () => useChange((photoId: number) => api<void>(`/admin/photos/${photoId}/cover`, { method: 'POST' }))
+export const useSetCover = () => useChange((photoId: number) => api<void>(`/admin/photos/${photoId}/cover`, { method: 'POST' }), 'Foto sampul sudah diganti')
 
 /** POST menambah foto, PUT mengganti yang sudah ada. */
 export const useSendPhoto = () =>
@@ -115,4 +133,4 @@ export const useSendPhoto = () =>
     const body = new FormData()
     body.set('photo', file)
     return api<Photo | undefined>(path, { method, body })
-  })
+  }, ({ method }) => (method === 'PUT' ? 'Gambar sudah diganti' : 'Foto sudah ditambahkan'))

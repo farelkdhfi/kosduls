@@ -92,8 +92,8 @@ it('password awal wajib diganti sebelum membuka halaman lain', async () => {
 
   await userEvent.clear(current)
   await userEvent.type(current, 'password awal{Enter}')
-  expect((await screen.findByRole('status')).textContent).toBe('Password sudah diganti.')
-  await userEvent.click(screen.getByRole('link', { name: 'Tagihan' }))
+  expect(await screen.findByText('Password sudah diganti.')).toBeTruthy()
+  await userEvent.click(screen.getAllByRole('link', { name: 'Tagihan' })[0])
   expect(at(router)).toBe('/penyewa/tagihan')
 })
 

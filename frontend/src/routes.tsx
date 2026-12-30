@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router'
+import { Navigate, type RouteObject } from 'react-router'
 import { RequireRole } from './components/RequireRole'
 import { AccountLayout } from './layouts/AccountLayout'
 import { PublicLayout } from './layouts/PublicLayout'
@@ -44,7 +44,8 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'akun', element: <AccountPage /> },
           { index: true, lazy: admin('SummaryPage') },
-          { path: 'properti', lazy: admin('PropertiesPage') },
+          // Daftar properti digabung ke halaman ini. Alamat lamanya tetap bisa dibuka.
+          { path: 'properti', element: <Navigate to="/admin/unit" replace /> },
           { path: 'properti/baru', lazy: admin('PropertyFormPage') },
           { path: 'properti/:propertyId', lazy: admin('PropertyPage') },
           { path: 'properti/:propertyId/ubah', lazy: admin('PropertyFormPage') },

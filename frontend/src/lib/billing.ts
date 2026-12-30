@@ -82,15 +82,44 @@ export const useInvoices = ({ page, ...filter }: InvoiceFilter) => {
     placeholderData: keepPreviousData,
   })
 }
+const openStatuses: InvoiceStatus[] = ['menunggu', 'telat', 'sebagian', 'belum_bayar']
+
+/** Semua tagihan yang belum lunas, dari jatuh tempo paling awal. API menyaring satu status per permintaan. */
+export const useOpenInvoices = (filter: { period?: string; type?: string; q?: string } = {}) => {
+  const search = query({ period: '', type: '', q: '', ...filter })
+  return useQuery({
+    queryKey: ['admin', 'invoices', 'open', search],
+    queryFn: async ({ signal }) => {
+      const lists = await Promise.all(openStatuses.map((status) => everyPage(status, search, signal)))
+      // Tagihan telat yang sudah dibayar sebagian ada di dua daftar.
+      const unique = new Map(lists.flat().map((v) => [v.id, v]))
+      return [...unique.values()].sort((a, b) => a.due_date.localeCompare(b.due_date) || a.unit_name.localeCompare(b.unit_name, 'id', { numeric: true }))
+    },
+    placeholderData: keepPreviousData,
+  })
+}
+
+async function everyPage(status: InvoiceStatus, search: string, signal: AbortSignal) {
+  const found: Invoice[] = []
+  for (let page = 1; ; page++) {
+    const { data, meta } = await apiPage<Invoice>(`/admin/invoices?${[`status=${status}`, search, `page=${page}`].filter(Boolean).join('&')}`, { signal })
+    found.push(...data)
+    if (data.length === 0 || page * meta.per_page >= meta.total) return found
+  }
+}
+
 export type InvoiceInput = { lease_id: number; description: string; amount: number; due_date: string }
-export const useAddInvoice = () => useChange((body: InvoiceInput) => api<{ id: number }>('/admin/invoices', { method: 'POST', body }))
+export const useAddInvoice = () => useChange((body: InvoiceInput) => api<{ id: number }>('/admin/invoices', { method: 'POST', body }), ({ description }) => `Tagihan ${description} sudah ditambahkan`)
 export const useSaveInvoice = (id: number) =>
-  useChange((body: { amount: number; due_date: string }) => api<void>(`/admin/invoices/${id}`, { method: 'PUT', body }))
+  useChange((body: { amount: number; due_date: string }) => api<void>(`/admin/invoices/${id}`, { method: 'PUT', body }), 'Tagihan sudah diubah')
 export const useCancelInvoice = (id: number, action: 'cancel' | 'restore') =>
-  useChange<void, void>(() => api<void>(`/admin/invoices/${id}/${action}`, { method: 'POST' }))
+  useChange<void, void>(() => api<void>(`/admin/invoices/${id}/${action}`, { method: 'POST' }), action === 'cancel' ? 'Tagihan sudah dibatalkan' : 'Tagihan sudah aktif lagi')
 export type PaymentInput = { method: PaymentMethod; amount: number; paid_on: string; note: string }
 export const useRecordPayment = (invoiceId: number) =>
-  useChange((body: PaymentInput) => api<{ id: number }>(`/admin/invoices/${invoiceId}/payments`, { method: 'POST', body }))
+  useChange(
+    (body: PaymentInput) => api<{ id: number }>(`/admin/invoices/${invoiceId}/payments`, { method: 'POST', body }),
+    ({ amount }, { id }) => ({ text: `Pembayaran ${formatRupiah(amount)} dicatat`, action: { label: 'Kwitansi', href: receiptUrl(id) } }),
+  )
 
 export const usePayments = (status: string, type: string, page: number) => {
   const search = query({ status, type, page: String(page) })
@@ -101,9 +130,12 @@ export const usePayments = (status: string, type: string, page: number) => {
   })
 }
 export const useAcceptPayment = (id: number) =>
-  useChange((body: { amount: number; note: string }) => api<void>(`/admin/payments/${id}/accept`, { method: 'POST', body }))
-export const useRejectPayment = (id: number) =>
-  useChange((reason: string) => api<void>(`/admin/payments/${id}/reject`, { method: 'POST', body: { reason } }))
+  useChange((body: { amount: number; note: string }) => api<void>(`/admin/payments/${id}/accept`, { method: 'POST', body }), ({ amount }) => ({
+    text: `Pembayaran ${formatRupiah(amount)} diterima`,
+    action: { label: 'Kwitansi', href: receiptUrl(id) },
+  }))
+export const useRejectPayment = (id: number, wasAccepted = false) =>
+  useChange((reason: string) => api<void>(`/admin/payments/${id}/reject`, { method: 'POST', body: { reason } }), wasAccepted ? 'Pembayaran sudah dibatalkan' : 'Bukti bayar sudah ditolak')
 
 export const useMyInvoices = () => useQuery({ queryKey: ['tenant', 'invoices'], queryFn: ({ signal }) => api<Invoice[]>('/tenant/invoices', { signal }) })
 export const usePaymentInfo = () =>
@@ -115,7 +147,7 @@ export const useSendProof = (invoiceId: number) =>
     body.set('paid_on', paidOn)
     body.set('amount', String(amount))
     return api<{ id: number }>(`/tenant/invoices/${invoiceId}/payments`, { method: 'POST', body })
-  })
+  }, 'Bukti sudah terkirim, tunggu diperiksa pemilik')
 
 export function reminderMessage(invoice: Invoice, bank: BankAccount | undefined, site: string) {
   const what = invoice.description ? `tagihan ${invoice.description} untuk ${invoice.unit_name}` : `tagihan sewa ${invoice.unit_name} ${invoice.property_name} bulan ${formatPeriod(invoice.period)}`

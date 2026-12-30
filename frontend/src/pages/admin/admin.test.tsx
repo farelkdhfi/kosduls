@@ -7,6 +7,7 @@ import type { AdminProperty, AdminUnit } from '../../lib/admin'
 import { fitInside } from '../../lib/image'
 import { readNumber } from '../../lib/numbers'
 import { createQueryClient, meKey } from '../../lib/queryClient'
+import { hideToast } from '../../lib/toast'
 import { routes } from '../../routes'
 
 // Leaflet butuh browser sungguhan. Pemilih lokasi diganti satu tombol.
@@ -51,6 +52,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  hideToast()
   vi.unstubAllGlobals()
 })
 
@@ -62,7 +64,7 @@ const open = (path: string) => {
   return router
 }
 
-it('menambah properti mengirim data lengkap lalu membuka halamannya', async () => {
+it('menambah properti mengirim data lengkap lalu lanjut ke kamar pertamanya', async () => {
   handlers['POST /admin/properties'] = () => ok({ id: 1 }, 201)
   const router = open('/admin/properti/baru')
   await userEvent.type(await screen.findByLabelText('Nama'), 'Kos Melati')
@@ -72,8 +74,9 @@ it('menambah properti mengirim data lengkap lalu membuka halamannya', async () =
   await userEvent.click(screen.getByRole('radio', { name: 'Putri' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Pilih titik' }))
   await userEvent.click(screen.getByRole('checkbox', { name: /Tampilkan di website/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah properti' }))
-  await waitFor(() => expect(router.state.location.pathname).toBe('/admin/properti/1'))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan dan lanjut' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/admin/properti/1/unit/baru'))
+  expect(await screen.findByText('Kos Melati sudah ditambahkan')).toBeTruthy()
   expect(calls[0].body).toEqual({
     type: 'kos', occupant_policy: 'putri', name: 'Kos Melati', description: '', address: 'Jl. A', city: 'Tasikmalaya',
     rules: ['Tamu lapor', 'Tidak merokok'], is_published: true, latitude: -7.3, longitude: 108.2,
@@ -87,17 +90,74 @@ it('kesalahan tampil di kolomnya dan isian tidak hilang', async () => {
   await userEvent.type(name, 'Kamar 2')
   await userEvent.type(screen.getByLabelText('Harga per bulan (Rp)'), '1250000')
   await userEvent.click(await screen.findByRole('checkbox', { name: 'Wi-Fi' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Tambah kamar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
   expect(await screen.findByText('Nama ini sudah dipakai di properti yang sama.')).toBeTruthy()
   expect(name.getAttribute('aria-invalid')).toBe('true')
+  expect(document.activeElement).toBe(name)
   expect((screen.getByLabelText('Harga per bulan (Rp)') as HTMLInputElement).value).toBe('1.250.000')
   expect(calls[0].body).toMatchObject({ name: 'Kamar 2', monthly_price: 1250000, size_m2: null, facilities: ['wifi'] })
+  // Pesannya hilang begitu isiannya diperbaiki.
+  await userEvent.type(name, '2')
+  expect(screen.queryByText('Nama ini sudah dipakai di properti yang sama.')).toBeNull()
+})
+
+it('kamar berikutnya meneruskan harga dan fasilitas yang sama', async () => {
+  handlers['POST /admin/properties/1/units'] = () => ok({ id: 3 }, 201)
+  open('/admin/properti/1/unit/baru')
+  await userEvent.type(await screen.findByLabelText('Nama kamar'), 'Kamar 3')
+  await userEvent.type(screen.getByLabelText('Harga per bulan (Rp)'), '500000')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'AC' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan, tambah lagi' }))
+  await waitFor(() => expect((screen.getByLabelText('Nama kamar') as HTMLInputElement).value).toBe(''))
+  expect((screen.getByLabelText('Harga per bulan (Rp)') as HTMLInputElement).value).toBe('500.000')
+  expect((screen.getByRole('checkbox', { name: 'AC' }) as HTMLInputElement).checked).toBe(true)
+  await userEvent.type(screen.getByLabelText('Nama kamar'), 'Kamar 4')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan, tambah lagi' }))
+  await waitFor(() => expect(calls).toHaveLength(2))
+  expect(calls[1].body).toMatchObject({ name: 'Kamar 4', monthly_price: 500000, facilities: ['ac'] })
+})
+
+it('meninggalkan isian yang belum disimpan bertanya dulu', async () => {
+  const router = open('/admin/properti/1/unit/2')
+  const price = await screen.findByLabelText('Harga per bulan (Rp)')
+  expect((screen.getByRole('button', { name: 'Simpan' }) as HTMLButtonElement).disabled).toBe(true)
+  await userEvent.clear(price)
+  await userEvent.type(price, '800000')
+  expect(screen.getByText('Belum disimpan')).toBeTruthy()
+  void router.navigate('/admin/laporan')
+  const dialog = await screen.findByRole('dialog', { name: 'Perubahan belum disimpan' })
+  expect(router.state.location.pathname).toBe('/admin/properti/1/unit/2')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Tinggalkan' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/admin/laporan'))
+})
+
+it('setelah tersimpan, halaman bisa langsung ditinggalkan', async () => {
+  handlers['PUT /admin/units/2'] = () => ok({ id: 2 })
+  const router = open('/admin/properti/1/unit/2')
+  await userEvent.type(await screen.findByLabelText('Keterangan (boleh kosong)'), 'Dekat tangga')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+  expect(await screen.findByText('Perubahan Kamar 2 sudah tersimpan')).toBeTruthy()
+  expect(screen.getByText('Sudah tersimpan')).toBeTruthy()
+  void router.navigate('/admin/laporan')
+  await waitFor(() => expect(router.state.location.pathname).toBe('/admin/laporan'))
+})
+
+it('properti ditampilkan di website dengan satu tombol, tanpa mengubah data lain', async () => {
+  property.is_published = false
+  property.rules = ['Tamu lapor']
+  handlers['PUT /admin/properties/1'] = () => ok({ id: 1 })
+  open('/admin/properti/1')
+  await userEvent.click(await screen.findByRole('button', { name: 'Tampilkan sekarang' }))
+  await waitFor(() => expect(calls).toHaveLength(1))
+  expect(calls[0].body).toEqual({
+    type: 'kos', name: 'Kos Melati', description: '', occupant_policy: 'putri', address: 'Jl. A', city: 'Tasikmalaya', latitude: null, longitude: null, rules: ['Tamu lapor'], is_published: true,
+  })
 })
 
 it('daftar kamar diurutkan seperti manusia menghitung', async () => {
   open('/admin/properti/1')
   await screen.findByRole('heading', { name: 'Daftar kamar' })
-  expect(screen.getAllByRole('link', { name: /^Kamar/ }).map((a) => a.textContent)).toEqual(['Kamar 2', 'Kamar 10'])
+  expect(screen.getAllByRole('link', { name: /^Kamar \d/ }).map((a) => a.textContent)).toEqual(['Kamar 2', 'Kamar 10'])
 })
 
 it('hapus selalu bertanya dulu, dan penolakan dijelaskan', async () => {

@@ -15,7 +15,7 @@ type Editing = Target & { image: ImageBitmap }
 /** `path` adalah alamat unggah, misalnya `/admin/units/3/photos`. */
 export function PhotoManager({ photos, path, hint }: { photos: Photo[]; path: string; hint: string }) {
   const send = useSendPhoto()
-  const remove = useRemove()
+  const remove = useRemove('Foto sudah dihapus')
   const setCover = useSetCover()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)

@@ -38,3 +38,15 @@ export function periodsBetween(first: string, last: string) {
   for (let p = first; p <= last; p = addMonths(`${p}-01`, 1).slice(0, 7)) out.push(p)
   return out
 }
+
+/** Selisih hari dari hari ini. Negatif berarti sudah lewat. */
+export const daysUntil = (date: string, from = today()) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+
+/** Jatuh tempo dalam bahasa sehari-hari. Yang masih jauh ditulis tanggalnya. */
+export function dueText(date: string, from = today()) {
+  const days = daysUntil(date, from)
+  if (days < 0) return `Telat ${-days} hari`
+  if (days === 0) return 'Jatuh tempo hari ini'
+  if (days === 1) return 'Jatuh tempo besok'
+  return days <= 7 ? `Jatuh tempo ${days} hari lagi` : `Jatuh tempo ${formatDate(date)}`
+}

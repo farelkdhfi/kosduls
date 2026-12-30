@@ -1,7 +1,8 @@
 import { useSearchParams } from 'react-router'
-import { Card } from '../../components/AdminState'
+import { Card, LoadFailed, Refreshing } from '../../components/AdminState'
 import { ChoiceGroup } from '../../components/ChoiceGroup'
 import { SelectField, TextField } from '../../components/form'
+import { Skeleton } from '../../components/Loading'
 import { MoneyChart } from '../../components/MoneyChart'
 import { PageTitle } from '../../components/PageTitle'
 import { MonthlyTable, SplitRecap, UnitTable } from '../../components/ReportTables'
@@ -90,31 +91,12 @@ export function ReportsPage() {
         </div>
       </section>
 
-      <div className={`mt-6 transition-opacity ${isPlaceholderData ? 'opacity-50' : ''}`}>
-        {data && !error ? <ReportBody report={data} split={split} /> : !wrongOrder && <ReportState error={error} onRetry={() => void refetch()} />}
+      <div className="mt-6">
+        <Refreshing when={isPlaceholderData}>
+          {error ? <LoadFailed error={error} onRetry={() => void refetch()} /> : data ? <ReportBody report={data} split={split} /> : !wrongOrder && <Skeleton />}
+        </Refreshing>
       </div>
     </div>
-  )
-}
-
-function ReportState({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
-  return (
-    <Card>
-      {error ? (
-        <>
-          <p role="alert" className="mb-5 font-medium">
-            {error.message}
-          </p>
-          <button type="button" onClick={onRetry} className={`${button} bg-ink text-white`}>
-            Coba lagi
-          </button>
-        </>
-      ) : (
-        <p role="status" className="text-muted">
-          Memuat...
-        </p>
-      )}
-    </Card>
   )
 }
 

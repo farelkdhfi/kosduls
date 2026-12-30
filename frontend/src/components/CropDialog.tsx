@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { centered, cropArea, cropImage, drawArea, type Crop } from '../lib/image'
+import { Dialog } from './Dialog'
 import { UploadError } from './FilePick'
+import { Spinner } from './Loading'
 
 const arrows: Record<string, [number, number]> = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
 const previewWidth = 960
@@ -19,14 +21,11 @@ type Props = {
 
 /** Memilih bagian gambar yang dipakai. Rasionya terkunci supaya tata letak website tidak berubah. */
 export function CropDialog({ image, ratio, title, pending, error, onCancel, onSave }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ x: number; y: number } | null>(null)
-  const id = useId()
   const [crop, setCrop] = useState(centered)
   const area = cropArea(image, ratio, crop)
 
-  useEffect(() => dialog.current?.showModal(), [])
   useEffect(() => {
     if (canvas.current) drawArea(canvas.current, image, cropArea(image, ratio, crop))
   }, [image, ratio, crop])
@@ -60,19 +59,8 @@ export function CropDialog({ image, ratio, title, pending, error, onCancel, onSa
   }
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={id}
-      onCancel={(e) => {
-        e.preventDefault()
-        if (!pending) onCancel()
-      }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-card bg-white p-6 text-ink backdrop:bg-ink/50 md:p-8"
-    >
-      <h2 id={id} className="text-xl font-semibold">
-        {title}
-      </h2>
-      <p className="mt-2 text-sm leading-relaxed text-muted">Geser gambarnya sampai pas. Yang terlihat di bingkai ini yang tampil di website.</p>
+    <Dialog title={title} onClose={() => !pending && onCancel()} wide>
+      <p className="-mt-2 text-sm leading-relaxed text-muted">Geser gambarnya sampai pas. Yang terlihat di bingkai ini yang tampil di website.</p>
       <canvas
         ref={canvas}
         width={previewWidth}
@@ -98,18 +86,19 @@ export function CropDialog({ image, ratio, title, pending, error, onCancel, onSa
       {area.width < blurryBelow && <p className="mt-3 rounded-control bg-surface px-4 py-3 text-sm leading-relaxed">Bagian yang dipilih kecil, jadi bisa terlihat buram di layar besar.</p>}
       <UploadError error={error} />
       <div className="mt-6 flex flex-wrap justify-end gap-3">
-        <button type="button" disabled={pending} onClick={onCancel} className="min-h-11 rounded-control bg-surface px-5 text-sm font-semibold disabled:opacity-60">
+        <button type="button" disabled={pending} onClick={onCancel} className="min-h-12 rounded-control bg-surface px-5 text-sm font-semibold disabled:opacity-60">
           Batal
         </button>
         <button
           type="button"
           disabled={pending}
           onClick={() => void cropImage(image, ratio, crop).then((file) => file && onSave(file))}
-          className="min-h-11 rounded-control bg-ink px-5 text-sm font-semibold text-white disabled:opacity-60"
+          className="flex min-h-12 grow items-center justify-center gap-2 rounded-control bg-ink px-5 text-sm font-semibold text-white disabled:opacity-60 sm:grow-0"
         >
+          {pending && <Spinner />}
           {pending ? 'Mengunggah...' : 'Pakai gambar ini'}
         </button>
       </div>
-    </dialog>
+    </Dialog>
   )
 }

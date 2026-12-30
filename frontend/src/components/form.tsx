@@ -1,14 +1,23 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { fieldErrors } from '../lib/api'
+import { Spinner } from './Loading'
+
+/** Pesan kesalahan hilang begitu isiannya diubah, lalu bisa muncul lagi setelah disimpan ulang. */
+function useFreshError(error: string | undefined) {
+  const [hidden, setHidden] = useState(false)
+  if (hidden && !error) setHidden(false)
+  return [hidden ? undefined : error, () => error && setHidden(true)] as const
+}
 
 type FieldProps = Omit<ComponentProps<'input'>, 'id' | 'className'> & { label: string; hint?: string; error?: string; children?: ReactNode }
 
-export function TextField({ label, hint, error, children, ...input }: FieldProps) {
+export function TextField({ label, hint, error: given, children, ...input }: FieldProps) {
   const id = useId()
+  const [error, hideError] = useFreshError(given)
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
   return (
-    <div>
+    <div onChange={hideError}>
       <label htmlFor={id} className="font-semibold">
         {label}
       </label>
@@ -40,10 +49,11 @@ export function TextField({ label, hint, error, children, ...input }: FieldProps
 
 type AreaProps = Omit<ComponentProps<'textarea'>, 'id' | 'className'> & { label: string; hint?: string; error?: string }
 
-export function TextArea({ label, hint, error, ...input }: AreaProps) {
+export function TextArea({ label, hint, error: given, ...input }: AreaProps) {
   const id = useId()
+  const [error, hideError] = useFreshError(given)
   return (
-    <div>
+    <div onChange={hideError}>
       <label htmlFor={id} className="font-semibold">
         {label}
       </label>
@@ -66,10 +76,11 @@ export function TextArea({ label, hint, error, ...input }: AreaProps) {
 
 type SelectProps = Omit<ComponentProps<'select'>, 'id' | 'className'> & { label: string; hint?: string; error?: string }
 
-export function SelectField({ label, hint, error, children, ...input }: SelectProps) {
+export function SelectField({ label, hint, error: given, children, ...input }: SelectProps) {
   const id = useId()
+  const [error, hideError] = useFreshError(given)
   return (
-    <div>
+    <div onChange={hideError}>
       <label htmlFor={id} className="font-semibold">
         {label}
       </label>
@@ -91,13 +102,6 @@ export function SelectField({ label, hint, error, children, ...input }: SelectPr
   )
 }
 
-export function SavedNote({ children }: { children: ReactNode }) {
-  return (
-    <p role="status" className="rounded-control bg-sky-soft px-4 py-3 font-medium text-sky-deep">
-      {children}
-    </p>
-  )
-}
 
 /** Kolom rupiah dengan titik ribuan. Baca nilainya dengan `readNumber`. */
 export function MoneyField({ defaultValue, ...props }: Omit<FieldProps, 'type' | 'defaultValue' | 'children'> & { defaultValue?: number }) {
@@ -144,14 +148,17 @@ export function PasswordField(props: Omit<FieldProps, 'type' | 'children'>) {
   )
 }
 
-export function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {
+type SubmitProps = { pending: boolean; children: ReactNode; pendingText?: string; disabled?: boolean }
+
+export function SubmitButton({ pending, children, pendingText = 'Tunggu sebentar...', disabled = false }: SubmitProps) {
   return (
     <button
       type="submit"
-      disabled={pending}
-      className="min-h-12 rounded-control bg-ink px-6 font-semibold text-white transition-colors enabled:hover:bg-ink/85 disabled:opacity-60"
+      disabled={pending || disabled}
+      className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-ink px-6 font-semibold text-white transition-colors enabled:hover:bg-ink/85 disabled:opacity-60"
     >
-      {pending ? 'Tunggu sebentar...' : children}
+      {pending && <Spinner />}
+      {pending ? pendingText : children}
     </button>
   )
 }

@@ -4,7 +4,7 @@ Aplikasi web untuk memasarkan dan mengelola kos serta kontrakan. Calon penyewa m
 
 **Website:** https://kosduls.sewakos.workers.dev
 
-![Laporan keuangan dengan kontrakan dan kos bersebelahan](docs/images/laporan.png)
+![Beranda pemilik dengan tagihan yang menunggu dibayar](docs/images/beranda.png)
 
 ## Fitur
 
@@ -16,7 +16,8 @@ Aplikasi web untuk memasarkan dan mengelola kos serta kontrakan. Calon penyewa m
 
 **Pemilik**
 
-- Data unit dalam satu tabel: harga, jenis unit, status, penyewa, jatuh tempo, dan tunggakan
+- Beranda berisi yang perlu diurus, dengan pembayaran yang bisa dicatat langsung dari sana
+- Kamar dan rumah dalam satu tabel: harga, jenis unit, status, penyewa, jatuh tempo, dan tunggakan
 - Tagihan sewa otomatis, ditambah tagihan lain yang dibuat sendiri
 - Pembayaran penuh atau sebagian, transfer atau tunai, dengan kwitansi PDF
 - Jatuh tempo berbeda untuk tiap penyewa, penghuni gratis, dan penyewa yang dicatat tanpa akun
@@ -30,7 +31,9 @@ Aplikasi web untuk memasarkan dan mengelola kos serta kontrakan. Calon penyewa m
 - Pengiriman bukti transfer langsung dari HP
 - Laporan kerusakan dengan foto dan balasan pemilik
 
-![Data unit](docs/images/data-unit.png)
+![Kamar dan rumah beserta penyewa dan jatuh temponya](docs/images/data-unit.png)
+
+![Laporan keuangan dengan kontrakan dan kos bersebelahan](docs/images/laporan.png)
 
 ## Arsitektur
 

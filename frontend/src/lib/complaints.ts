@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useChange } from './admin'
 import { api, apiPage } from './api'
+import type { ToastInput } from './toast'
 
 export type ComplaintStatus = 'baru' | 'dikerjakan' | 'selesai'
 export const complaintStatusLabel: Record<ComplaintStatus, string> = { baru: 'Baru', dikerjakan: 'Sedang dikerjakan', selesai: 'Selesai' }
@@ -30,7 +31,7 @@ export const useSendComplaint = () =>
     body.set('description', input.description)
     if (input.photo) body.set('photo', input.photo)
     return api<{ id: number }>('/tenant/complaints', { method: 'POST', body })
-  })
+  }, 'Keluhan sudah terkirim ke pemilik')
 
 export const useComplaints = (status: string, page: number) =>
   useQuery({
@@ -38,8 +39,9 @@ export const useComplaints = (status: string, page: number) =>
     queryFn: ({ signal }) => apiPage<AdminComplaint>(`/admin/complaints?${new URLSearchParams({ ...(status && { status }), page: String(page) })}`, { signal }),
     placeholderData: keepPreviousData,
   })
-export const useUpdateComplaint = (id: number) =>
-  useChange((body: { status: ComplaintStatus; owner_note: string }) => api<void>(`/admin/complaints/${id}`, { method: 'PATCH', body }))
+type ComplaintChange = { status: ComplaintStatus; owner_note: string }
+export const useUpdateComplaint = (id: number, saved?: (change: ComplaintChange) => string | ToastInput | null) =>
+  useChange((body: ComplaintChange) => api<void>(`/admin/complaints/${id}`, { method: 'PATCH', body }), saved)
 
 export type MyLease = {
   id: number
